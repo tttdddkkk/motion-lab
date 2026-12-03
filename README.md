@@ -6,6 +6,11 @@
 - カタログとテスト: Storybook（`@storybook/html-vite`）+ `@storybook/addon-vitest`（Node 20.19+ / 22.12+）
 - 方針: すべてオリジナルのデモとコードで構成する
 
+## 公開URL
+
+- GitHub Pages: https://tttdddkkk.github.io/motion-lab/ （main への push で更新）
+- Netlify（本番）: https://motion-lab-tttdddkkk.netlify.app/ （手動デプロイのみ。main より古いことがある。ADR 0015）
+
 ## なぜ作るか
 
 見た目の挙動は、口頭では合っているつもりでもすれ違いやすい。実物を見せれば認識の食い違いが減り、指示も ID と数値で済む。AI が実装を安く出せる時代は、「何を作るか」の認識合わせがボトルネックになるため、その共通言語と辞書として使う。
@@ -62,10 +67,6 @@
 - Renovate: 依存が少なく、Dependabot で足りるため（ADR 0004）
 - 更新 PR の自動マージ: 未導入。マージ前チェックの必須化は済んでいる（ADR 0004 / 0006）
 - Storybook の利用統計: `.storybook/main.js` の `disableTelemetry` で無効化している
-
-## 公開URL
-
-https://tttdddkkk.github.io/motion-lab/
 
 ## 検索エンジンについて
 
