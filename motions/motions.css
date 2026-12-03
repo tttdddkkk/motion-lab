@@ -337,13 +337,13 @@
 .gm-rate-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ffb35a, #ff5a5f); }
 .gm-rate-gain { position: absolute; top: 0; bottom: 0; opacity: 0; }
 .gm-rate-mini { top: 52px; }
-/* 手がかりを示す */
+/* アイテムの提示 */
 .gm-tray { position: absolute; z-index: 3; left: 10px; right: 10px; bottom: 108px; display: flex; gap: 8px; align-items: end; justify-content: center; }
 .gm-thumb { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 9px; background: none; transition: transform .12s ease-out, box-shadow .12s; }
 .gm-thumb .gm-asset { width: 100%; height: 100%; }
 .gm-thumb.is-picked { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--accent); }
 .gm.is-reduced .gm-thumb.is-picked { transform: none; }
-.gm-show-btn { align-self: center; margin-left: 4px; background: var(--accent); color: var(--on-accent) !important; }
+.gm-show-btn { align-self: center; margin-left: 4px; white-space: nowrap; flex-shrink: 0; background: var(--accent); color: var(--on-accent) !important; }
 .gm-card { position: absolute; z-index: 4; top: 70px; left: 50%; width: 150px; height: 150px; margin-left: -75px; border-radius: 12px; opacity: 0; box-shadow: 0 16px 30px rgba(0,0,0,.5); }
 .gm-card .gm-asset { width: 100%; height: 100%; background-color: #3a4258; }
 /* 2つの欄 */
@@ -379,7 +379,7 @@
 .gm-cands { position: absolute; z-index: 2; top: 258px; left: 10px; right: 10px; display: flex; gap: 14px; justify-content: center; }
 .gm-cand { width: 60px; height: 60px; padding: 0; border: 0; border-radius: 10px; background: none; }
 .gm-cand .gm-asset { width: 100%; height: 100%; }
-/* 発言の送り */
+/* テキスト送り */
 .gm-banner { position: absolute; z-index: 3; top: 120px; left: 0; right: 0; display: grid; gap: 6px; justify-items: center; opacity: 0; pointer-events: none; }
 .gm-banner i { display: block; width: 100%; height: 4px; background: var(--accent); }
 .gm-banner b { font-size: 22px; letter-spacing: .25em; padding: 4px 0; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
@@ -409,7 +409,7 @@
 .gm.is-reduced .gm-choice:hover { transform: none; }
 .gm.is-danger .gm-choice { border-color: rgba(255,90,95,.6); }
 .gm-again { position: absolute; z-index: 3; right: 20px; bottom: 22px; }
-/* 敗北 */
+/* ゲームオーバー */
 .gm-fall { position: absolute; inset: 0; }
 .gm-black { position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
 .gm-over { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; }

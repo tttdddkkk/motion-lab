@@ -160,10 +160,10 @@ function gameDemo(stage, ctx, { html, init, autoplay }) {
 
 /* 差し替える素材の枠。label は何の素材かを書く */
 const asset = (/** @type {string} */ label, cls = '') => `<div class="gm-asset ${cls}"><span>${label}</span></div>`;
-/* 背景と人物の立ち絵（揺らすときは .gm-world ごと揺らす） */
-const WORLD = `<div class="gm-world">${asset('背景', 'gm-bg')}${asset('人物の立ち絵', 'gm-chara')}</div>`;
+/* 背景とキャラの立ち絵（揺らすときは .gm-world ごと揺らす） */
+const WORLD = `<div class="gm-world">${asset('背景', 'gm-bg')}${asset('キャラの立ち絵', 'gm-chara')}</div>`;
 /* 名前つきの台詞枠 */
-const talkBox = (/** @type {string} */ line, name = 'ミナト') =>
+const talkBox = (/** @type {string} */ line, name = 'キャラ名') =>
   `<div class="gm-box"><span class="gm-name">${name}</span><p class="gm-line">${line}</p></div>`;
 
 /* ---- 共通の反応 ---- */
@@ -249,22 +249,22 @@ export const GAME_MOTIONS = [
   {
     id: 'rate-rise',
     cat: 'game',
-    name: '割合バーの上昇（危険度）',
+    name: 'ゲージの上昇（小と大）',
     feel: '焦り・追い詰められる',
-    use: '負けに近づく値が上がるとき。小さなミスと、大きなピンチで上がり方を変える',
+    use: 'ゲージが上がるとき。小さな増加と大きな増加で、上がり方を変える',
     ms: 160,
-    msLabel: 'ミスで上がる（ピンチは溜め 250ms → 450ms）',
+    msLabel: '小さな増加で上がる（大きな増加は溜め 250ms → 450ms）',
     easing: 'cubic-bezier(.3, 1.4, .5, 1)',
-    desc: '右上の割合バー。「ミス」では即座に小さく上がり、増えた分が白く光ってから赤になり、バーが小さく震える。「ピンチ」では画面のふちが暗くなってバーが膨らみ（溜め）、一気に大きく上がって少し止まり、画面が揺れる。80%を超えると縁が脈打つ。下のボタンで試せる。効果音の目安: ミスは0ms、ピンチは溜めの開始と、上がりきる約450ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '右上のゲージ。「小」では即座に小さく上がり、増えた分が白く光ってから赤になり、バーが小さく震える。「大」では画面のふちが暗くなってバーが膨らみ（溜め）、一気に大きく上がって少し止まり、画面が揺れる。80%を超えると縁が脈打つ。下のボタンで試せる。効果音の目安: 小は0ms、大は溜めの開始と、上がりきる約450ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${WORLD}
         <div class="gm-vignette" aria-hidden="true"></div>
-        <div class="gm-rate" role="meter" aria-label="危険度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${RATE.start}">
-          <span class="gm-rate-label">危険度</span><b class="gm-rate-num">${RATE.start}%</b>
+        <div class="gm-rate" role="meter" aria-label="ゲージ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${RATE.start}">
+          <span class="gm-rate-label">ゲージ</span><b class="gm-rate-num">${RATE.start}%</b>
           <div class="gm-rate-bar"><div class="gm-rate-fill" style="width: ${RATE.start}%"></div><div class="gm-rate-gain"></div></div>
         </div>
-        <div class="gm-ctl"><button type="button" data-act="miss">ミス +10</button><button type="button" data-act="pinch">ピンチ +30</button><button type="button" data-act="reset">戻す</button></div>
-        ${talkBox('その説明では、筋が通りませんね。', 'ライバル')}`,
+        <div class="gm-ctl"><button type="button" data-act="miss">小 +10</button><button type="button" data-act="pinch">大 +30</button><button type="button" data-act="reset">戻す</button></div>
+        ${talkBox('テキストが入ります。')}`,
       init(k) {
         let value = RATE.start;
         const box = k.$('.gm-rate'), fill = k.$('.gm-rate-fill'), gain = k.$('.gm-rate-gain'), num = k.$('.gm-rate-num');
@@ -353,7 +353,7 @@ export const GAME_MOTIONS = [
   40%  { background: #ff5a5f; opacity: 1; }
   to   { background: #ff5a5f; opacity: 0; }
 }
-/* ピンチ: 溜めで膨らみ、上がりきったら戻る */
+/* 大きな増加: 溜めで膨らみ、上がりきったら戻る */
 .rate.is-charging { transform: scale(1.15); transition: transform .22s cubic-bezier(.2, .8, .3, 1.3); }
 .rate.is-surging .fill { transition: width .45s cubic-bezier(.3, 1.4, .5, 1); }
 /* 80% 以上: 縁が脈打つ */
@@ -361,11 +361,11 @@ export const GAME_MOTIONS = [
 @keyframes danger {
   50% { box-shadow: 0 0 0 2px #ff5a5f; }
 }`,
-      waapi: `// ミス: 即座に上げる
+      waapi: `// 小さな増加: 即座に上げる
 fill.style.width = to + '%';
 fill.animate([{ width: from + '%' }, { width: to + '%' }], { duration: 160, easing: 'ease-out' });
 
-// ピンチ: 溜め（250ms）→ 一気に上げる → 少し止める → 揺らす
+// 大きな増加: 溜め（250ms）→ 一気に上げる → 少し止める → 揺らす
 vignette.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' });
 rate.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }],
   { duration: 220, easing: 'cubic-bezier(.2, .8, .3, 1.3)', fill: 'forwards' });
@@ -385,21 +385,21 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
   {
     id: 'item-show',
     cat: 'game',
-    name: '手がかりを示す（成功と失敗）',
-    feel: '決定的・どうだ',
-    use: '持ち物を選んで相手に突きつける。合っていれば衝撃、違えばはじき返される',
+    name: 'アイテムを提示する（正解と不正解）',
+    feel: '決定的・手応え',
+    use: 'アイテムを選んで提示する。正解なら衝撃、不正解ならはじき返される',
     ms: 420,
-    msLabel: '持ち物の枠から中央に出るまで',
+    msLabel: 'アイテムの枠から中央に出るまで',
     easing: 'cubic-bezier(.2, .8, .2, 1.15)',
-    desc: '下の持ち物から1つを選ぶと、その枠が持ち上がる。「示す」を押すと、選んだ物が一度沈んでから（溜め）中央へ大きく飛び出し、少し止まる。正しい物（B）なら画面が光って揺れ、立ち絵がのけぞる。違う物なら見えない壁にはじかれて、傾きながら持ち物の枠へ戻る。効果音の目安: 示す0ms、着地約420ms（その後の止め120ms のあとに成否の音）。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '下のアイテムから1つを選ぶと、その枠が持ち上がる。「提示」を押すと、選んだ物が一度沈んでから（溜め）中央へ大きく飛び出し、少し止まる。正しい物（B）なら画面が光って揺れ、立ち絵がのけぞる。違う物なら見えない壁にはじかれて、傾きながらアイテムの枠へ戻る。効果音の目安: 提示0ms、着地約420ms（その後の止め120ms のあとに成否の音）。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${WORLD}
         <div class="gm-tray">
-          ${['A', 'B', 'C'].map(x => `<button type="button" class="gm-thumb" data-item="${x}">${asset(`持ち物 ${x}`)}</button>`).join('')}
-          <button type="button" class="gm-show-btn">示す</button>
+          ${['A', 'B', 'C'].map(x => `<button type="button" class="gm-thumb" data-item="${x}">${asset(`アイテム ${x}`)}</button>`).join('')}
+          <button type="button" class="gm-show-btn">提示</button>
         </div>
-        <div class="gm-card" aria-hidden="true">${asset('持ち物の画像')}</div>
-        ${talkBox('それを裏付けるものはありますか？')}`,
+        <div class="gm-card" aria-hidden="true">${asset('アイテムの画像')}</div>
+        ${talkBox('テキストが入ります。')}`,
       init(k) {
         /** @type {HTMLElement | null} */
         let picked = null;
@@ -414,7 +414,7 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
           const from = k.pos(picked), to = k.pos(card);
           const start = `translate(${from.cx - to.cx}px, ${from.cy - to.cy}px) scale(${from.w / to.w})`;
           const label = card.querySelector('span');
-          if (label) label.textContent = `持ち物 ${picked.dataset.item} の画像`;
+          if (label) label.textContent = `アイテム ${picked.dataset.item} の画像`;
           // 溜め（一度沈む）→ 中央へ飛び出して少し大きく → 収まる
           await k.done([k.reduced()
             ? k.a(card, [{ opacity: 0 }, { opacity: 1 }], 200, { easing: 'linear' })
@@ -426,7 +426,7 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
             ], 420)]);
           await k.wait(HIT_STOP.heavy);
           if (picked.dataset.item === 'B') {
-            line.textContent = '……っ！';
+            line.textContent = '（正解のときのテキスト）';
             await k.done([
               ...flash(k, .8, 240),
               ...shake(k, k.$('.gm-world'), 12, 420),
@@ -438,7 +438,7 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
             await k.wait(500);
             await k.done([k.a(card, [{ opacity: 1 }, { opacity: 0 }], 200, { fill: 'forwards' })]);
           } else {
-            line.textContent = 'それでは、何も示せていません。';
+            line.textContent = '（不正解のときのテキスト）';
             await k.done(k.reduced()
               ? [...refuse(k, card), k.a(card, [{ opacity: 1 }, { opacity: 0 }], 200, { delay: 400 })]
               : [
@@ -474,7 +474,7 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
     code: {
       css: `/* 選んだ枠は持ち上げる（押した瞬間は scale(.92) に沈める） */
 .thumb.is-picked { transform: translateY(-6px); box-shadow: 0 0 0 2px #6ea8ff; transition: transform .12s ease-out; }
-/* 示す: 持ち物の枠の位置（--from）から、溜めてから中央へ */
+/* 提示: アイテムの枠の位置（--from）から、溜めてから中央へ */
 .card.is-shown { animation: show .42s both; }
 @keyframes show {
   from { transform: var(--from); }
@@ -488,7 +488,7 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
   25% { transform: translateY(-10px) scale(1.04) rotate(-6deg); animation-timing-function: ease-in; }
   to  { transform: var(--from) rotate(10deg); opacity: 0; }
 }`,
-      waapi: `// 持ち物の枠の中心と、中央のカードの中心の差
+      waapi: `// アイテムの枠の中心と、中央のカードの中心の差
 const start = \`translate(\${fx - cx}px, \${fy - cy}px) scale(\${thumbW / cardW})\`;
 await card.animate([
   { transform: start },
@@ -522,24 +522,24 @@ if (correct) {
   {
     id: 'meaning-slots',
     cat: 'game',
-    name: '2つの欄を埋める（受け取り方のズレ）',
+    name: '2つの空欄を埋める',
     feel: '謎解き・カチッとはまる',
-    use: '1つの言葉を、2人が違う意味で受け取っていたことを示す',
+    use: '答えを2つ選んで、2か所の空欄にはめ込む',
     ms: 300,
     msLabel: '候補が欄に吸い付くまで',
     easing: SNAP,
-    desc: '文の中の言葉を選ぶと、言葉が弾み、その位置から2つの欄が左右に開く。候補を押すと、空いている欄へ飛んで少し行き過ぎてから吸い付き、欄が一度沈む（手応え）。合わない候補は欄の手前ではじかれて戻り、欄が赤く震える。2つとも埋まると少し止まってから、2つの欄が線でつながり、「成立」が押し付けられるように出る。効果音の目安: 吸い付き約300ms、成立は止めの120ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '問題文のキーワードを選ぶと、キーワードが弾み、その位置から2つの空欄が左右に開く。候補を押すと、空いている欄へ飛んで少し行き過ぎてから吸い付き、欄が一度沈む（手応え）。合わない候補は欄の手前ではじかれて戻り、欄が赤く震える。2つとも埋まると少し止まってから、2つの空欄が線でつながり、「完成」が押し付けられるように出る。効果音の目安: 吸い付き約300ms、完成は止めの120ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${asset('背景', 'gm-bg')}
-        <p class="gm-sentence">明日の資料は<button type="button" class="gm-word">早めに</button>送ってください。</p>
+        <p class="gm-sentence">問題文の<button type="button" class="gm-word">キーワード</button>を選ぶ</p>
         <div class="gm-pair">
-          <div class="gm-side" data-want="前日まで"><small>A の受け取り方</small><div class="gm-drop"></div></div>
+          <div class="gm-side" data-want="正解 1"><small>空欄 1</small><div class="gm-drop"></div></div>
           <div class="gm-join" aria-hidden="true"></div>
-          <div class="gm-side" data-want="当日の朝"><small>B の受け取り方</small><div class="gm-drop"></div></div>
+          <div class="gm-side" data-want="正解 2"><small>空欄 2</small><div class="gm-drop"></div></div>
         </div>
-        <b class="gm-done" aria-hidden="true">成立</b>
-        <div class="gm-chips">${['1時間前', '前日まで', '来週', '当日の朝'].map(x => `<button type="button" class="gm-chip">${x}</button>`).join('')}</div>
-        ${talkBox('ズレている言葉を選んでください。', 'ナビ')}`,
+        <b class="gm-done" aria-hidden="true">完成</b>
+        <div class="gm-chips">${['はずれ', '正解 1', 'はずれ', '正解 2'].map(x => `<button type="button" class="gm-chip">${x}</button>`).join('')}</div>
+        ${talkBox('キーワードを選んで、空欄に合う答えを入れてください。')}`,
       init(k) {
         let opened = false;
         const word = k.$('.gm-word'), sides = k.$$('.gm-side');
@@ -550,7 +550,7 @@ if (correct) {
           const w = k.pos(word);
           await k.done([
             k.a(word, k.reduced() ? [{ backgroundColor: 'transparent' }, { backgroundColor: ACCENT }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: .4 }, { transform: 'scale(1)' }], 240, { easing: 'ease-out', fill: 'none' }),
-            // 2つの欄は、言葉の位置から左右に開く
+            // 2つの空欄は、キーワードの位置から左右に開く
             ...sides.map((side, i) => {
               const s = k.pos(side);
               return k.reduced()
@@ -608,7 +608,7 @@ if (correct) {
   35% { transform: scale(.93); }
   70% { transform: scale(1.03); }
 }
-/* 成立: 線が中央から伸び、文字が押し付けられる */
+/* 完成: 線が中央から伸び、文字が押し付けられる */
 .join { transform-origin: center; animation: join .22s ease-out both; }
 @keyframes join { from { transform: scaleX(0); } }
 .done { animation: stamp .26s cubic-bezier(.5, 0, .9, .5) .18s both; }
@@ -642,9 +642,9 @@ drop.animate([
   {
     id: 'cut-in',
     cat: 'game',
-    name: '割り込みのカットイン',
+    name: 'カットイン',
     feel: '衝撃・決め台詞',
-    use: 'プレイヤーが話をさえぎる瞬間、決め台詞、反撃の始まり',
+    use: '必殺技、割り込み、決め台詞など、流れを断ち切る瞬間',
     ms: 180,
     msLabel: '帯が画面に入るまで',
     easing: 'cubic-bezier(.2, .9, .3, 1)',
@@ -654,11 +654,11 @@ drop.animate([
         <div class="gm-dim" aria-hidden="true"></div>
         <div class="gm-cut" aria-hidden="true">
           <div class="gm-cut-band"></div>
-          ${asset('立ち絵（決めポーズ）', 'gm-cut-chara')}
-          <b class="gm-cut-word">そこまで！</b>
+          ${asset('キャラの立ち絵（決めポーズ）', 'gm-cut-chara')}
+          <b class="gm-cut-word">決め台詞！</b>
         </div>
-        <button type="button" class="gm-cut-btn">さえぎる</button>
-        ${talkBox('以上で、説明はすべてです。', 'ライバル')}`,
+        <button type="button" class="gm-cut-btn">カットイン</button>
+        ${talkBox('テキストが入ります。')}`,
       init(k) {
         const btn = k.$('.gm-cut-btn');
         const cut = async () => {
@@ -735,11 +735,11 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
     cat: 'game',
     name: '関係図の空欄を埋める',
     feel: 'つながる・解けた',
-    use: '人物や物の関係を整理する図で、空欄に正しいものをはめたとき',
+    use: '要素どうしの関係を示す図で、空欄に正しいものをはめたとき',
     ms: 260,
     msLabel: '矢印1本が伸びきるまで',
     easing: 'ease-out',
-    desc: '人物の枠を矢印でつないだ図。空欄に入る候補を押すと、空欄へ飛んで吸い付き、少し止まってから、空欄へ向かう矢印が1本ずつ伸びてラベルが弾む。図が完成すると、もう一度止まってから画面が光り、枠が順に跳ねる。合わない候補ははじかれて戻り、空欄が赤く震える。効果音の目安: 吸い付き約300ms、矢印ごと、完成。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: 'ノードの枠を矢印でつないだ図。空欄に入る候補を押すと、空欄へ飛んで吸い付き、少し止まってから、空欄へ向かう矢印が1本ずつ伸びてラベルが弾む。図が完成すると、もう一度止まってから画面が光り、枠が順に跳ねる。合わない候補ははじかれて戻り、空欄が赤く震える。効果音の目安: 吸い付き約300ms、矢印ごと、完成。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${asset('背景', 'gm-bg')}
         <div class="gm-chart">
@@ -748,20 +748,20 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
             <line class="gm-new" x1="52" y1="76" x2="98" y2="142" pathLength="1" />
             <line class="gm-new" x1="188" y1="76" x2="142" y2="142" pathLength="1" />
           </svg>
-          <div class="gm-node" style="left: 16px; top: 10px">${asset('人物 A')}</div>
-          <div class="gm-node" style="left: 160px; top: 10px">${asset('人物 B')}</div>
+          <div class="gm-node" style="left: 16px; top: 10px">${asset('ノード A')}</div>
+          <div class="gm-node" style="left: 160px; top: 10px">${asset('ノード B')}</div>
           <div class="gm-node gm-hole" style="left: 88px; top: 140px"></div>
-          <span class="gm-tag" style="left: 106px; top: 20px">依頼</span>
-          <span class="gm-tag gm-tag-new" style="left: 34px; top: 100px">指示</span>
-          <span class="gm-tag gm-tag-new" style="left: 172px; top: 100px">伝達</span>
+          <span class="gm-tag" style="left: 106px; top: 20px">関係 1</span>
+          <span class="gm-tag gm-tag-new" style="left: 34px; top: 100px">関係 2</span>
+          <span class="gm-tag gm-tag-new" style="left: 172px; top: 100px">関係 3</span>
         </div>
-        <div class="gm-cands">${['人物 C', '人物 D', '持ち物 E'].map(x => `<button type="button" class="gm-cand" data-id="${x}">${asset(x)}</button>`).join('')}</div>
-        ${talkBox('空欄に入るのは誰でしょう。', 'ナビ')}`,
+        <div class="gm-cands">${['ノード C', 'ノード D', 'ノード E'].map(x => `<button type="button" class="gm-cand" data-id="${x}">${asset(x)}</button>`).join('')}</div>
+        ${talkBox('空欄に入るものを選んでください。')}`,
       init(k) {
         const hole = k.$('.gm-hole');
         const pick = async (/** @type {HTMLElement} */ cand) => {
           if (hole.firstElementChild) return;
-          if (cand.dataset.id !== '人物 D') { await bounceOff(k, cand, hole); return; }
+          if (cand.dataset.id !== 'ノード D') { await bounceOff(k, cand, hole); return; }
           await flyInto(k, cand, hole);
           // 空欄へ向かう矢印を1本ずつ伸ばし、ラベルを弾ませる
           const tags = k.$$('.gm-tag-new');
@@ -834,21 +834,21 @@ nodes.forEach((node, i) => node.animate([
   {
     id: 'line-step',
     cat: 'game',
-    name: '発言の開始と送り',
+    name: 'テキスト送り（開始と前後）',
     feel: '区切り・テンポよく',
-    use: '相手の発言を1つずつ送りながら見ていく場面の、始まりと前後の送り',
+    use: '複数のテキストを1つずつ送りながら見ていく場面の、始まりと前後の送り',
     ms: 180,
-    msLabel: '次の発言が入るまで',
+    msLabel: '次のテキストが入るまで',
     easing: 'cubic-bezier(.2, .8, .2, 1)',
-    desc: '始めに、上下の帯が左右から入り、文字が広がりながら現れる「開始」の表示が出る。「次 ▶」「◀ 前」を押すと、今の発言が送る方向へ抜け、次の発言が反対側から入る。位置を示す点は、今の点だけ横に伸びる。最後の発言で「次」を押すと、文がゴムのように少し引っ張られて戻り、それ以上は進まないことを示す。効果音の目安: 開始の帯、送りごと、端に当たったとき。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '始めに、上下の帯が左右から入り、文字が広がりながら現れる「START」の表示が出る。「次 ▶」「◀ 前」を押すと、今のテキストが送る方向へ抜け、次のテキストが反対側から入る。位置を示す点は、今の点だけ横に伸びる。最後のテキストで「次」を押すと、文がゴムのように少し引っ張られて戻り、それ以上は進まないことを示す。効果音の目安: 開始の帯、送りごと、端に当たったとき。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${WORLD}
-        <div class="gm-banner" aria-hidden="true"><i></i><b>発言 開始</b><i></i></div>
-        <div class="gm-box"><span class="gm-name">ハヤセ</span><p class="gm-line"></p>
-          <div class="gm-steps"><button type="button" class="gm-prev" aria-label="前の発言">◀</button><span class="gm-dots">${'<i></i>'.repeat(4)}</span><button type="button" class="gm-next" aria-label="次の発言">▶</button></div>
+        <div class="gm-banner" aria-hidden="true"><i></i><b>START</b><i></i></div>
+        <div class="gm-box"><span class="gm-name">キャラ名</span><p class="gm-line"></p>
+          <div class="gm-steps"><button type="button" class="gm-prev" aria-label="前のテキスト">◀</button><span class="gm-dots">${'<i></i>'.repeat(4)}</span><button type="button" class="gm-next" aria-label="次のテキスト">▶</button></div>
         </div>`,
       init(k) {
-        const LINES = ['あの日は、朝から雨でした。', '私は9時に家を出ました。', '駅までは、歩いて10分です。', '途中で誰にも会っていません。'];
+        const LINES = ['1つ目のテキストです。', '2つ目のテキストです。', '3つ目のテキストです。', '4つ目のテキストです。'];
         let at = 0;
         const line = k.$('.gm-line'), dots = k.$$('.gm-dots i');
         const markDot = (/** @type {number} */ from, /** @type {number} */ to) => [
@@ -881,7 +881,7 @@ nodes.forEach((node, i) => node.animate([
               : [k.a(line, [{ transform: 'translateX(0)' }, { transform: `translateX(${-10 * dir}px)`, offset: .3 }, { transform: 'translateX(0)' }], 320, { easing: 'cubic-bezier(.3, 1.5, .6, 1)', fill: 'none' }), ...shake(k, btn, 3, 220)]);
             return;
           }
-          // 今の発言を送る方向へ抜き、次の発言を反対側から入れる
+          // 今のテキストを送る方向へ抜き、次のテキストを反対側から入れる
           await k.done([k.a(line, r ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-24 * dir}px)`, opacity: 0 }], 120, { easing: 'ease-in', fill: 'forwards' })]);
           line.textContent = LINES[next];
           await k.done([
@@ -961,25 +961,25 @@ nodes.forEach((node, i) => node.animate([
     cat: 'game',
     name: '入手と登録の知らせ',
     feel: '収集・ご褒美',
-    use: '記録の中から手がかりを拾う、気になる言葉を用語集に登録する',
+    use: 'リストの中からアイテムを拾う、キーワードを図鑑に登録する',
     ms: 420,
-    msLabel: '拾った物がアイコンへ飛ぶまで',
+    msLabel: 'アイテムがアイコンへ飛ぶまで',
     easing: 'cubic-bezier(.4, 0, .6, 1)',
-    desc: '記録の中の光っている行を押すと、行が光り、その位置に拾った物が弾んで現れ、弧を描いて右上の持ち物アイコンへ吸い込まれる。アイコンは潰れて伸びて戻り（着地の手応え）、件数が弾んで増え、下に知らせが出る。下線の言葉を押すと、同じ動きで用語集のアイコンへ入る。効果音の目安: 押下0ms、吸い込み約540ms。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: 'リストの中の光っている行を押すと、行が光り、その位置にアイテムが弾んで現れ、弧を描いて右上のアイテムのアイコンへ吸い込まれる。アイコンは潰れて伸びて戻り（着地の手応え）、件数が弾んで増え、下に知らせが出る。下線のキーワードを押すと、同じ動きで図鑑のアイコンへ入る。効果音の目安: 押下0ms、吸い込み約540ms。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `<div class="gm-doc">
-          <small>記録ファイル</small>
-          <p>08:10 依頼を受け付けた</p>
-          <p><button type="button" class="gm-hit">08:40 返信のメッセージを送信</button></p>
-          <p>09:05 作業を開始した</p>
-          <p>09:30 <button type="button" class="gm-term">早めに</button>確認するよう伝えた</p>
+          <small>リスト</small>
+          <p>テキストの行</p>
+          <p><button type="button" class="gm-hit">アイテムが拾える行</button></p>
+          <p>テキストの行</p>
+          <p><button type="button" class="gm-term">キーワード</button>がある行</p>
         </div>
         <div class="gm-icons">
-          <span class="gm-icon" data-kind="item">持ち物<b>2</b></span>
-          <span class="gm-icon" data-kind="term">用語<b>5</b></span>
+          <span class="gm-icon" data-kind="item">アイテム<b>2</b></span>
+          <span class="gm-icon" data-kind="term">図鑑<b>5</b></span>
         </div>
         <div class="gm-get-toast" role="status"></div>
-        ${talkBox('気になるところを押してください。', 'ナビ')}`,
+        ${talkBox('光っている行と、下線のキーワードを押してください。')}`,
       init(k) {
         const toast = k.$('.gm-get-toast');
         const obtain = async (/** @type {HTMLElement} */ src, /** @type {'item' | 'term'} */ kind) => {
@@ -987,10 +987,10 @@ nodes.forEach((node, i) => node.animate([
           src.classList.add('is-got');
           const icon = k.$(`.gm-icon[data-kind="${kind}"]`), badge = /** @type {HTMLElement} */ (icon.querySelector('b'));
           const r = k.reduced();
-          // 拾った物を、押した位置に出す（外側で横、内側で縦に動かして弧にする）
+          // アイテムを、押した位置に出す（外側で横、内側で縦に動かして弧にする）
           const outer = document.createElement('div');
           outer.className = 'gm-token';
-          outer.innerHTML = `<div>${kind === 'item' ? asset('拾った物') : `<span class="gm-token-word">${src.textContent}</span>`}</div>`;
+          outer.innerHTML = `<div>${kind === 'item' ? asset('アイテム') : `<span class="gm-token-word">${src.textContent}</span>`}</div>`;
           k.root.append(outer);
           const inner = /** @type {HTMLElement} */ (outer.firstElementChild);
           const s = k.pos(src), t = k.pos(outer), d = k.pos(icon);
@@ -1014,7 +1014,7 @@ nodes.forEach((node, i) => node.animate([
             ]);
           outer.remove();
           badge.textContent = String(Number(badge.textContent) + 1);
-          toast.textContent = kind === 'item' ? '手がかりを手に入れた' : '用語集に登録した';
+          toast.textContent = kind === 'item' ? 'アイテムを手に入れた' : '図鑑に登録した';
           // 着地の手応え: アイコンが潰れて伸びて戻り、件数が弾む。知らせを出す
           await k.done([
             k.a(icon, r ? [{ filter: 'brightness(1.8)' }, { filter: 'brightness(1)' }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.3, .75)', offset: .25 }, { transform: 'scale(.9, 1.12)', offset: .55 }, { transform: 'scale(1)' }], 320, { easing: 'ease-out', fill: 'none' }),
@@ -1090,7 +1090,7 @@ icon.animate([
     cat: 'game',
     name: '選択肢（触れる・決める）',
     feel: '迷い・決断',
-    use: '会話の分岐、行動の選択。一度で負けが決まる場面では緊張を足す',
+    use: '会話の分岐、行動の選択。一度で結果が決まる場面では緊張を足す',
     ms: 260,
     msLabel: '1つの選択肢が入るまで',
     easing: 'cubic-bezier(.2, .8, .2, 1)',
@@ -1099,8 +1099,8 @@ icon.animate([
       html: `${WORLD}
         <div class="gm-vignette is-red" aria-hidden="true"></div>
         <label class="gm-toggle"><input type="checkbox"> 危険な場面</label>
-        <div class="gm-choices">${['もう一度、話を聞く', '手がかりを示す', '黙って様子を見る'].map(x => `<button type="button" class="gm-choice">${x}</button>`).join('')}</div>
-        ${talkBox('どうしますか？')}
+        <div class="gm-choices">${['選択肢 1', '選択肢 2', '選択肢 3'].map(x => `<button type="button" class="gm-choice">${x}</button>`).join('')}</div>
+        ${talkBox('テキストが入ります。')}
         <button type="button" class="gm-again" hidden>もう一度</button>`,
       init(k) {
         const toggle = /** @type {HTMLInputElement} */ (k.$('.gm-toggle input'));
@@ -1204,20 +1204,20 @@ icon.animate([
   {
     id: 'game-over',
     cat: 'game',
-    name: '敗北とやり直し',
+    name: 'ゲームオーバーとやり直し',
     feel: '重い・でも待たせない',
-    use: '負けが決まった瞬間と、すぐにやり直せる導線',
+    use: '失敗が決まった瞬間と、すぐにやり直せる導線',
     ms: 800,
     msLabel: '画面から色が抜けるまで',
     easing: 'ease-out',
-    desc: '危険度が100%に達すると、画面が一瞬光って止まり、色が抜けながらゆっくり寄っていく。暗くなったところに「敗北」の文字が詰まりながら現れ、すぐ下に「やり直す」が出る。押すと0.3秒で色と明るさが戻る（待たせない）。上のボタンで何度でも試せる。効果音の目安: 100%に達した瞬間、文字が出る約900ms。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: 'ゲージが100%に達すると、画面が一瞬光って止まり、色が抜けながらゆっくり寄っていく。暗くなったところに「GAME OVER」の文字が詰まりながら現れ、すぐ下に「やり直す」が出る。押すと0.3秒で色と明るさが戻る（待たせない）。上のボタンで何度でも試せる。効果音の目安: 100%に達した瞬間、文字が出る約900ms。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `<div class="gm-fall">${WORLD}
-          <div class="gm-rate gm-rate-mini"><span class="gm-rate-label">危険度</span><b class="gm-rate-num">90%</b><div class="gm-rate-bar"><div class="gm-rate-fill" style="width: 90%"></div></div></div>
-          ${talkBox('……これ以上の反論は、ないようですね。', 'ライバル')}
+          <div class="gm-rate gm-rate-mini"><span class="gm-rate-label">ゲージ</span><b class="gm-rate-num">90%</b><div class="gm-rate-bar"><div class="gm-rate-fill" style="width: 90%"></div></div></div>
+          ${talkBox('テキストが入ります。')}
         </div>
         <div class="gm-black" aria-hidden="true"></div>
-        <div class="gm-over"><b>敗北</b><small>直前の発言から、やり直せます</small><button type="button" class="gm-retry">やり直す</button></div>
+        <div class="gm-over"><b>GAME OVER</b><small>直前の場面から、やり直せます</small><button type="button" class="gm-retry">やり直す</button></div>
         <div class="gm-ctl gm-ctl-top"><button type="button" class="gm-lose">100%にする</button></div>`,
       init(k) {
         let lost = false;
