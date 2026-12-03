@@ -1,6 +1,6 @@
 /* モーション定義: テキスト。1つの文章の見せ方（docs/adr/0017）。motions.js が集めて MOTIONS にする。追加したら stories/motions.stories.js にも1行足す */
 import { q } from '../dom.js';
-import { settle } from '../runtime.js';
+import { settle, cancelAll } from '../runtime.js';
 import { withSeek, SEEK_BAR } from '../seek.js';
 
 /** @type {import('../types.js').Motion[]} */
@@ -464,7 +464,7 @@ if (widest > room) text.style.fontSize = Math.floor(52 * room / widest) + 'px';`
 
       const run = async () => {
         const my = ++token;
-        time.getAnimations({ subtree: true }).forEach(a => a.cancel());
+        cancelAll(time);
         reset();
         /** @type {Promise<unknown>} */
         let swaps = Promise.resolve();
@@ -601,7 +601,7 @@ async function swap(slot, ch) {
 
       const run = async () => {
         const my = ++token;
-        board.getAnimations({ subtree: true }).forEach(a => a.cancel());
+        cancelAll(board);
         num.textContent = fmt(START);
         say(START);
         let value = START;

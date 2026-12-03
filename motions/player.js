@@ -1,7 +1,6 @@
 /* トラックの再生と、「動きを減らす」設定の扱い。差分比較（compare-ui.js）とカスタマイズ（custom-ui.js）で共通 */
 import { q } from './dom.js';
-
-export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+import { settle, cancelAll } from './runtime.js';
 
 /* 「動きを減らす」設定が有効なとき、再生を止めてこの注意書きを出す（ADR 0012）。bindReducedGate が data 属性で結びつける */
 export const REDUCED_NOTICE_HTML = `
@@ -31,18 +30,13 @@ export function bindReducedGate(root) {
   };
 }
 
-/** ステージ内のアニメーションをすべて止める */
-export function resetStage(stage) {
-  [stage, ...stage.querySelectorAll('*')].forEach(el => el.getAnimations().forEach(a => a.cancel()));
-}
-
 /**
  * トラックをステージ上で再生する。target は data-t の値（'items' は data-i を持つ要素すべて）。
  * @param {HTMLElement} stage
  * @param {import('./types.js').CompareTrack[]} tracks
  */
 export function playTracks(stage, tracks) {
-  resetStage(stage);
+  cancelAll(stage);
   stage.querySelectorAll('.is-idle').forEach(el => el.classList.remove('is-idle'));
   const done = [];
   for (const t of tracks) {
@@ -52,7 +46,7 @@ export function playTracks(stage, tracks) {
     els.forEach((el, i) => {
       const extra = t.delays ? (t.delays[i] ?? 0) : (t.stagger || 0) * i;
       const a = el.animate(t.keyframes, { ...t.options, delay: (t.options.delay || 0) + extra });
-      done.push(a.finished.catch(() => {}));
+      done.push(settle(a));
     });
   }
   return Promise.all(done);
