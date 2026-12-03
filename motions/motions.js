@@ -15,6 +15,7 @@ import { COMMENT_MOTIONS } from './categories/comment.js';
 import { NOTICE_MOTIONS } from './categories/notice.js';
 import { EXPAND_MOTIONS } from './categories/expand.js';
 import { TEXT_MOTIONS } from './categories/text.js';
+import { GAME_MOTIONS } from './categories/game.js';
 
 export { makeCtx } from './runtime.js';
 
@@ -26,4 +27,5 @@ export const MOTIONS = [
   ...NOTICE_MOTIONS,
   ...EXPAND_MOTIONS,
   ...TEXT_MOTIONS,
+  ...GAME_MOTIONS,
 ];

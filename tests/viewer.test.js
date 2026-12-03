@@ -113,7 +113,7 @@ describe('ビューア', { timeout: 30000 }, () => {
 
   test('カテゴリで絞り込める。「すべて」で戻る', async () => {
     const { page, errors } = await openViewer();
-    for (const [label, cat] of [['ボタン', 'button'], ['通知', 'notice'], ['テキスト', 'text']]) {
+    for (const [label, cat] of [['ボタン', 'button'], ['通知', 'notice'], ['テキスト', 'text'], ['ゲーム演出', 'game']]) {
       await page.locator('#filters button', { hasText: label }).click();
       await expect(page.locator('#list button').count(), label).resolves.toBe(MOTIONS.filter(m => m.cat === cat).length);
       await expect(page.locator('#filters [aria-pressed="true"]').textContent(), label).resolves.toBe(label);
