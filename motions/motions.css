@@ -357,6 +357,7 @@
 .gm-side { display: grid; gap: 4px; padding: 6px; border-radius: 10px; background: rgba(10,14,22,.85); opacity: 0; }
 .gm-side small { font-size: 10px; color: var(--sub); }
 .gm-drop { height: 32px; border-radius: 8px; border: 1px dashed rgba(255,255,255,.35); display: grid; place-items: center; }
+.gm-done.is-ng { border-color: #ff5a5f; color: #ff5a5f; }
 .gm-join { height: 3px; background: #ffd23f; opacity: 0; }
 .gm-done { position: absolute; z-index: 2; top: 178px; left: 50%; margin-left: -34px; width: 68px; padding: 2px 0; text-align: center; border: 3px solid #ffd23f; border-radius: 8px; color: #ffd23f; font-size: 16px; letter-spacing: .2em; opacity: 0; transform: rotate(-8deg); background: rgba(10,14,22,.85); }
 .gm-chips { position: absolute; z-index: 1; top: 228px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -401,6 +402,9 @@
 .gm-icon { position: relative; display: grid; place-items: center; width: 50px; height: 34px; border-radius: 9px; background: #2f3a52; font-size: 10px; font-weight: 700; }
 .gm-icon b { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #ff5a5f; color: #fff; display: grid; place-items: center; font-size: 10px; }
 .gm-get-toast { position: absolute; z-index: 3; top: 54px; right: 12px; padding: 4px 10px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; opacity: 0; }
+.gm-getdim { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; }
+.gm-token.is-big .gm-asset { width: 110px; height: 110px; }
+.gm-token.is-big .gm-token-word { font-size: 22px; padding: 6px 16px; }
 .gm-token { position: absolute; z-index: 5; left: 0; top: 0; pointer-events: none; }
 .gm-token .gm-asset { width: 44px; height: 44px; background-color: #3a4258; }
 .gm-token-word { display: block; padding: 3px 8px; border-radius: 999px; background: #ffd23f; color: #1b1b1b; font-weight: 700; font-size: 12px; white-space: nowrap; }

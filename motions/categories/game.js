@@ -203,18 +203,20 @@ const thunk = (/** @type {Kit} */ k, /** @type {Element} */ el) => k.a(el, k.red
 220, { easing: 'ease-out', fill: 'none' });
 
 /**
- * el を slot の中へ移し、元の位置から飛んで吸い付くように見せる（FLIP）。収まったら少し止めて手応えを返す
+ * el を slot の中へ移し、元の位置から飛んで吸い付くように見せる（FLIP）。収まったら少し止めて手応えを返す（settle が false なら返さない）
  * @param {Kit} k
  * @param {HTMLElement} el
  * @param {HTMLElement} slot
+ * @param {boolean} [settle]
  */
-async function flyInto(k, el, slot) {
+async function flyInto(k, el, slot, settle = true) {
   const from = k.pos(el);
   slot.append(el);
   const to = k.pos(el);
   await k.done([k.reduced()
     ? k.a(el, [{ opacity: 0 }, { opacity: 1 }], 200, { easing: 'linear', fill: 'none' })
     : k.a(el, [{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'translate(0, 0)' }], 300, { easing: SNAP, fill: 'none' })]);
+  if (!settle) return;
   await k.wait(HIT_STOP.light);
   await k.done([thunk(k, slot)]);
 }
@@ -240,6 +242,9 @@ async function bounceOff(k, el, slot) {
 }
 
 /* ============================================================ */
+
+/* 入手したものを中央で見せるときの大きさ（倍率） */
+const BIG = 2.4;
 
 /* 割合バー: 最初の値・危険になる値 */
 const RATE = { start: 40, danger: 80 };
@@ -536,24 +541,24 @@ if (correct) {
   {
     id: 'meaning-slots',
     cat: 'game',
-    name: '2つの空欄を埋める',
+    name: '2つの空欄を埋めて照合する',
     feel: '謎解き・カチッとはまる',
-    use: '答えを2つ選んで、2か所の空欄にはめ込む',
+    use: '答えを2つ選んで空欄にはめ込み、埋めたあとにまとめて正解・不正解を判定する',
     ms: 300,
-    msLabel: '候補が欄に吸い付くまで',
+    msLabel: '候補が空欄に吸い付くまで',
     easing: SNAP,
-    desc: '問題文のキーワードを選ぶと、キーワードが弾み、その位置から2つの空欄が左右に開く。候補を押すと、空いている欄へ飛んで少し行き過ぎてから吸い付き、欄が一度沈む（手応え）。合わない候補は欄の手前ではじかれて戻り、欄が赤く震える。2つとも埋まると少し止まってから、2つの空欄が線でつながり、「完成」が押し付けられるように出る。効果音の目安: 吸い付き約300ms、完成は止めの120ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '問題文のキーワードを選ぶと、キーワードが弾み、その位置から2つの空欄が左右に開く。候補を押すと、正解かどうかに関係なく、空いている空欄へ飛んで少し行き過ぎてから吸い付き、空欄が一度沈む（手応え）。2つとも埋まると照合に入る。2つの空欄が縮みながら光を溜め（溜め）、少し止まってから結果が出る。どちらも正解なら、空欄が線でつながり、画面が光って「完成」が押し付けられるように出る。外れがあれば、外れた空欄だけが赤く横に震えて「不一致」が出て、外れた候補が元の位置へ戻る（正解の空欄は埋まったまま）。効果音の目安: 吸い付き約300ms、溜めの開始、結果は止めの120ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${asset('背景', 'gm-bg')}
         <p class="gm-sentence">問題文の<button type="button" class="gm-word">キーワード</button>を選ぶ</p>
         <div class="gm-pair">
-          <div class="gm-side" data-want="正解 1"><small>空欄 1</small><div class="gm-drop"></div></div>
+          <div class="gm-side" data-want="候補 B"><small>空欄 1</small><div class="gm-drop"></div></div>
           <div class="gm-join" aria-hidden="true"></div>
-          <div class="gm-side" data-want="正解 2"><small>空欄 2</small><div class="gm-drop"></div></div>
+          <div class="gm-side" data-want="候補 D"><small>空欄 2</small><div class="gm-drop"></div></div>
         </div>
         <b class="gm-done" aria-hidden="true">完成</b>
-        <div class="gm-chips">${['はずれ', '正解 1', 'はずれ', '正解 2'].map(x => `<button type="button" class="gm-chip">${x}</button>`).join('')}</div>
-        ${talkBox('キーワードを選んで、空欄に合う答えを入れてください。')}`,
+        <div class="gm-chips">${['候補 A', '候補 B', '候補 C', '候補 D'].map(x => `<button type="button" class="gm-chip">${x}</button>`).join('')}</div>
+        ${talkBox('キーワードを選んで、候補を空欄に入れてください。')}`,
       init(k) {
         let opened = false;
         const word = k.$('.gm-word'), sides = k.$$('.gm-side');
@@ -576,22 +581,51 @@ if (correct) {
               : [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 220, { delay: 200 + i * 50, easing: 'ease-out' })),
           ]);
         };
+        let judging = false;
+        const tray = k.$('.gm-chips'), stamp = k.$('.gm-done');
+        // 照合: 溜め → 止め → 結果（正解は光って完成、外れは外れた空欄だけ赤く横に震えて候補が戻る）
+        const judge = async () => {
+          if (judging) return;
+          judging = true;
+          await k.wait(HIT_STOP.light);
+          await k.done(sides.map(s => k.a(s, k.reduced()
+            ? [{ boxShadow: GLOW_OFF }, { boxShadow: GLOW_ON }]
+            : [{ transform: 'scale(1)', boxShadow: GLOW_OFF }, { transform: 'scale(.94)', boxShadow: GLOW_ON, offset: .7 }, { transform: 'scale(.94)', boxShadow: GLOW_ON }], 700, { easing: 'ease-in', fill: 'none' })));
+          await k.wait(HIT_STOP.heavy);
+          const ok = sides.map(s => s.querySelector('.gm-chip')?.textContent === s.dataset.want);
+          if (ok.every(Boolean)) {
+            await k.done([
+              k.a(k.$('.gm-join'), k.reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1 }], 220, { easing: 'ease-out' }),
+              ...flash(k, .6, 260),
+              ...sides.map(s => k.a(s, [{ boxShadow: GLOW_ON }, { boxShadow: GLOW_OFF }], 600, { delay: 120, fill: 'none' })),
+              k.a(stamp, k.reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(1.8) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1 }], 260, { delay: 180, easing: 'cubic-bezier(.5, 0, .9, .5)' }),
+            ]);
+            return;
+          }
+          stamp.textContent = '不一致';
+          stamp.classList.add('is-ng');
+          await k.done([
+            ...sides.flatMap((s, i) => (ok[i]
+              ? [k.a(s, [{ boxShadow: GLOW_ON }, { boxShadow: GLOW_OFF }], 400, { fill: 'none' })]
+              : [...shake(k, s, 10, 360), k.a(s, [{ boxShadow: RING_RED }, { boxShadow: RING_RED, offset: .5 }, { boxShadow: RING_OFF }], 450, { fill: 'none' })])),
+            k.a(stamp, k.reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(1.5) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1 }], 200, { easing: 'ease-in' }),
+          ]);
+          await k.wait(450);
+          await k.done([k.a(stamp, [{ opacity: 1 }, { opacity: 0 }], 150, { fill: 'forwards' })]);
+          stamp.classList.remove('is-ng');
+          stamp.textContent = '完成';
+          await Promise.all(sides.flatMap((s, i) => {
+            const chip = /** @type {HTMLElement | null} */ (s.querySelector('.gm-chip'));
+            return !ok[i] && chip ? [flyInto(k, chip, tray, false)] : [];
+          }));
+          judging = false;
+        };
         const pick = async (/** @type {HTMLElement} */ chip) => {
-          if (!opened || chip.closest('.gm-drop')) return;
+          if (!opened || judging || chip.closest('.gm-drop')) return;
           const side = sides.find(s => !s.querySelector('.gm-chip'));
           if (!side) return;
-          const drop = /** @type {HTMLElement} */ (side.querySelector('.gm-drop'));
-          if (side.dataset.want !== chip.textContent) { await bounceOff(k, chip, drop); return; }
-          await flyInto(k, chip, drop);
-          if (sides.some(s => !s.querySelector('.gm-chip'))) return;
-          // 2つとも埋まった: 止めてから、つないで、押し付ける
-          await k.wait(HIT_STOP.heavy);
-          await k.done([
-            k.a(k.$('.gm-join'), k.reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1 }], 220, { easing: 'ease-out' }),
-            ...flash(k, .45, 200),
-            ...sides.map(s => k.a(s, [{ boxShadow: GLOW_ON }, { boxShadow: GLOW_OFF }], 600, { delay: 120, fill: 'none' })),
-            k.a(k.$('.gm-done'), k.reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(1.8) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1) rotate(-8deg)', opacity: 1 }], 260, { delay: 180, easing: 'cubic-bezier(.5, 0, .9, .5)' }),
-          ]);
+          await flyInto(k, chip, /** @type {HTMLElement} */ (side.querySelector('.gm-drop')));
+          if (sides.every(s => s.querySelector('.gm-chip'))) await judge();
         };
         onTap(k, word, open);
         const chips = k.$$('.gm-chip');
@@ -603,7 +637,8 @@ if (correct) {
       autoplay: async (k, { open, pick, chips }) => {
         await k.wait(400);
         await open();
-        for (const i of [0, 1, 3]) {
+        // 1回目: 1つ目の空欄に外れを入れて不一致 → 2回目: 正しい候補で完成
+        for (const i of [0, 3, 1]) {
           await k.wait(450);
           press(k, chips[i]);
           await pick(chips[i]);
@@ -611,44 +646,48 @@ if (correct) {
       },
     }),
     code: {
-      css: `/* 候補が欄に吸い付く: 元の位置との差（--dx, --dy）から 0 へ。少し行き過ぎて戻る */
+      css: `/* 候補が空欄に吸い付く: 元の位置との差（--dx, --dy）から 0 へ。少し行き過ぎて戻る */
 .chip.is-landing { animation: land .3s cubic-bezier(.3, 1.45, .6, 1); }
-@keyframes land {
-  from { transform: translate(var(--dx), var(--dy)); }
+@keyframes land { from { transform: translate(var(--dx), var(--dy)); } }
+/* 照合の溜め: 2つの空欄が縮みながら光を溜める */
+.drop.is-checking { animation: charge .7s ease-in; }
+@keyframes charge {
+  from { transform: scale(1); box-shadow: none; }
+  70%, to { transform: scale(.94); box-shadow: 0 0 0 3px rgba(110, 168, 255, .9); }
 }
-/* 収まった手応え */
-.drop.is-filled { animation: thunk .22s ease-out; }
-@keyframes thunk {
-  35% { transform: scale(.93); }
-  70% { transform: scale(1.03); }
-}
-/* 完成: 線が中央から伸び、文字が押し付けられる */
+/* 結果 外れ: 外れた空欄だけ、赤い縁で横に震える */
+.drop.is-ng { animation: no .36s linear, ring .45s; }
+@keyframes no { 20% { transform: translateX(-10px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(2px); } }
+@keyframes ring { 0%, 50% { box-shadow: 0 0 0 2px #ff5a5f; } }
+/* 結果 正解: 線が中央から伸び、文字が押し付けられる */
 .join { transform-origin: center; animation: join .22s ease-out both; }
 @keyframes join { from { transform: scaleX(0); } }
 .done { animation: stamp .26s cubic-bezier(.5, 0, .9, .5) .18s both; }
 @keyframes stamp { from { transform: scale(1.8) rotate(-8deg); opacity: 0; } to { transform: rotate(-8deg); } }`,
-      waapi: `// FLIP: 欄へ移してから、元の位置との差を 0 にする
-const from = chip.getBoundingClientRect();
-drop.append(chip);
-const to = chip.getBoundingClientRect();
-await chip.animate([
-  { transform: \`translate(\${from.left - to.left}px, \${from.top - to.top}px)\` },
-  { transform: 'translate(0, 0)' }
-], { duration: 300, easing: 'cubic-bezier(.3, 1.45, .6, 1)' }).finished;
-await wait(60);    // ヒットストップ
-drop.animate([
-  { transform: 'scale(1)' }, { transform: 'scale(.93)', offset: .35 },
-  { transform: 'scale(1.03)', offset: .7 }, { transform: 'scale(1)' }
-], { duration: 220, easing: 'ease-out' });`,
+      waapi: `// 2つとも埋まったら照合: 溜め → 止め → 結果
+await Promise.all(drops.map(d => d.animate([
+  { transform: 'scale(1)', boxShadow: 'none' },
+  { transform: 'scale(.94)', boxShadow: '0 0 0 3px rgba(110, 168, 255, .9)', offset: .7 },
+  { transform: 'scale(.94)', boxShadow: '0 0 0 3px rgba(110, 168, 255, .9)' }
+], { duration: 700, easing: 'ease-in' }).finished));
+await wait(120);   // ヒットストップ
+drops.forEach((d, i) => {
+  if (ok[i]) return;
+  // 外れた空欄だけ、横に揺らして赤い縁を出す
+  d.animate([0, -10, 8, -5, 2, 0].map(x => ({ transform: \`translateX(\${x}px)\` })), { duration: 360 });
+  d.animate([{ boxShadow: '0 0 0 2px #ff5a5f' }, { boxShadow: '0 0 0 2px #ff5a5f', offset: .5 }, { boxShadow: 'none' }], { duration: 450 });
+});`,
       reduced: `@media (prefers-reduced-motion: reduce) {
-  /* 飛ばさず、欄の中に不透明度で出す。手応えは縁の光、はじかれたら赤い縁 */
+  /* 飛ばさず、空欄の中に不透明度で出す。溜めと結果は縁で示す（溜めは青、外れは赤） */
   .chip.is-landing { animation: chip-fade .2s linear; }
-  .drop.is-filled { animation: drop-glow .22s ease-out; }
+  .drop.is-checking { animation: drop-glow .7s ease-in both; }
+  .drop.is-ng { animation: ng-ring .45s; }
   .join { animation: join-fade .22s both; }
   .done { animation: join-fade .26s .18s both; }
 }
 @keyframes chip-fade { from { opacity: 0; } }
-@keyframes drop-glow { from { box-shadow: 0 0 0 3px rgba(110, 168, 255, .9); } }
+@keyframes drop-glow { from { box-shadow: none; } to { box-shadow: 0 0 0 3px rgba(110, 168, 255, .9); } }
+@keyframes ng-ring { 0%, 50% { box-shadow: 0 0 0 2px #ff5a5f; } }
 @keyframes join-fade { from { opacity: 0; } }`
     }
   },
@@ -747,13 +786,13 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
   {
     id: 'link-chart',
     cat: 'game',
-    name: '関係図の空欄を埋める',
+    name: '関係図の空欄を埋めて照合する',
     feel: 'つながる・解けた',
-    use: '要素どうしの関係を示す図で、空欄に正しいものをはめたとき',
+    use: '要素どうしの関係を示す図で、空欄を埋めたあとに判定する。正解なら線がつながり、不正解なら弾き出される',
     ms: 260,
-    msLabel: '矢印1本が伸びきるまで',
+    msLabel: '矢印1本が伸びきるまで（照合の溜めは 600ms）',
     easing: 'ease-out',
-    desc: 'ノードの枠を矢印でつないだ図。空欄に入る候補を押すと、空欄へ飛んで吸い付き、少し止まってから、空欄へ向かう矢印が1本ずつ伸びてラベルが弾む。図が完成すると、もう一度止まってから画面が光り、枠が順に跳ねる。合わない候補ははじかれて戻り、空欄が赤く震える。効果音の目安: 吸い付き約300ms、矢印ごと、完成。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: 'ノードの枠を矢印でつないだ図。空欄に入る候補を押すと、正解かどうかに関係なく、空欄へ飛んで吸い付く。埋まると照合に入り、空欄が縮みながら光を溜め（溜め）、少し止まる。正解なら、空欄へ向かう矢印が1本ずつ伸びてラベルが弾み、もう一度止まってから画面が光り、枠が順に跳ねる。不正解なら、線はつながらず、空欄が赤く横に震えて、入れた候補が上へ弾き出されて元の位置へ戻る。効果音の目安: 吸い付き約300ms、溜めの開始、結果は止めの120ms後、矢印ごと、完成。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${asset('背景', 'gm-bg')}
         <div class="gm-chart">
@@ -772,12 +811,31 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
         <div class="gm-cands">${['ノード C', 'ノード D', 'ノード E'].map(x => `<button type="button" class="gm-cand" data-id="${x}">${asset(x)}</button>`).join('')}</div>
         ${talkBox('空欄に入るものを選んでください。')}`,
       init(k) {
-        const hole = k.$('.gm-hole');
-        const pick = async (/** @type {HTMLElement} */ cand) => {
-          if (hole.firstElementChild) return;
-          if (cand.dataset.id !== 'ノード D') { await bounceOff(k, cand, hole); return; }
-          await flyInto(k, cand, hole);
-          // 空欄へ向かう矢印を1本ずつ伸ばし、ラベルを弾ませる
+        const hole = k.$('.gm-hole'), tray = k.$('.gm-cands');
+        let judging = false;
+        // 照合: 溜め → 止め → 正解なら線がつながる / 不正解なら弾き出す
+        const judge = async (/** @type {HTMLElement} */ cand) => {
+          if (judging) return;
+          judging = true;
+          await k.wait(HIT_STOP.light);
+          await k.done([k.a(hole, k.reduced()
+            ? [{ boxShadow: GLOW_OFF }, { boxShadow: GLOW_ON }]
+            : [{ transform: 'scale(1)', boxShadow: GLOW_OFF }, { transform: 'scale(.92)', boxShadow: GLOW_ON, offset: .7 }, { transform: 'scale(.92)', boxShadow: GLOW_ON }], 600, { easing: 'ease-in', fill: 'none' })]);
+          await k.wait(HIT_STOP.heavy);
+          if (cand.dataset.id !== 'ノード D') {
+            // 不正解: 空欄が赤く横に震え、候補が上へ弾き出されてから、元の位置へ戻る
+            await k.done([
+              ...shake(k, hole, 10, 360),
+              k.a(hole, [{ boxShadow: RING_RED }, { boxShadow: RING_RED, offset: .5 }, { boxShadow: RING_OFF }], 450, { fill: 'none' }),
+              k.a(cand, k.reduced()
+                ? [{ opacity: 1 }, { opacity: 0 }]
+                : [{ transform: 'translateY(0) scale(1) rotate(0)', easing: 'cubic-bezier(.2, .8, .3, 1)' }, { transform: 'translateY(-36px) scale(1.2) rotate(-14deg)' }], 220, { fill: 'none' }),
+            ]);
+            await flyInto(k, cand, tray, false);
+            judging = false;
+            return;
+          }
+          // 正解: 空欄へ向かう矢印を1本ずつ伸ばし、ラベルを弾ませる
           const tags = k.$$('.gm-tag-new');
           for (const [i, line] of k.$$('.gm-new').entries()) {
             await k.done([
@@ -794,6 +852,11 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
               : [{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'translateY(0)' }], 320, { delay: i * 70, easing: 'ease-out', fill: 'none' })),
           ]);
         };
+        const pick = async (/** @type {HTMLElement} */ cand) => {
+          if (judging || hole.firstElementChild) return;
+          await flyInto(k, cand, hole);
+          await judge(cand);
+        };
         const cands = k.$$('.gm-cand');
         cands.forEach(c => {
           onTap(k, c, () => pick(c));
@@ -801,6 +864,7 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
         return { pick, cands };
       },
       autoplay: async (k, { pick, cands }) => {
+        // 1回目: 外れを入れて弾き出される → 2回目: 正しい候補で線がつながる
         for (const i of [0, 1]) {
           await k.wait(500);
           press(k, cands[i]);
@@ -809,7 +873,19 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
       },
     }),
     code: {
-      css: `/* 矢印は SVG の line に pathLength="1" を付け、線の長さを 1 として描き足す */
+      css: `/* 照合の溜め: 空欄が縮みながら光を溜める */
+.hole.is-checking { animation: charge .6s ease-in; }
+@keyframes charge {
+  from { transform: scale(1); box-shadow: none; }
+  70%, to { transform: scale(.92); box-shadow: 0 0 0 3px rgba(110, 168, 255, .9); }
+}
+/* 不正解: 空欄が赤く横に震え、候補が上へ弾き出される */
+.hole.is-ng { animation: no .36s linear, ring .45s; }
+@keyframes no { 20% { transform: translateX(-10px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(2px); } }
+@keyframes ring { 0%, 50% { box-shadow: 0 0 0 2px #ff5a5f; } }
+.cand.is-ejected { animation: eject .22s cubic-bezier(.2, .8, .3, 1); }
+@keyframes eject { to { transform: translateY(-36px) scale(1.2) rotate(-14deg); } }
+/* 正解: 矢印は SVG の line に pathLength="1" を付け、線の長さを 1 として描き足す */
 .new-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
 .is-linked .new-line { animation: draw .26s ease-out forwards; }
 .is-linked .new-line:nth-of-type(2) { animation-delay: .26s; }
@@ -820,7 +896,23 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
 /* 完成: 枠が順に跳ねる（--i は 0, 1, 2…） */
 .is-complete .node { animation: hop .32s ease-out calc(var(--i) * 70ms); }
 @keyframes hop { 40% { transform: translateY(-8px); } }`,
-      waapi: `// 吸い付いたら、矢印を1本ずつ伸ばす
+      waapi: `// 埋まったら照合: 溜め → 止め → 結果
+await hole.animate([
+  { transform: 'scale(1)', boxShadow: 'none' },
+  { transform: 'scale(.92)', boxShadow: '0 0 0 3px rgba(110, 168, 255, .9)', offset: .7 },
+  { transform: 'scale(.92)', boxShadow: '0 0 0 3px rgba(110, 168, 255, .9)' }
+], { duration: 600, easing: 'ease-in' }).finished;
+await wait(120);   // ヒットストップ
+if (!correct) {
+  // 不正解: 空欄を横に揺らし、候補を上へ弾き出す
+  hole.animate([0, -10, 8, -5, 2, 0].map(x => ({ transform: \`translateX(\${x}px)\` })), { duration: 360 });
+  await cand.animate([
+    { transform: 'none', easing: 'cubic-bezier(.2, .8, .3, 1)' },
+    { transform: 'translateY(-36px) scale(1.2) rotate(-14deg)' }
+  ], { duration: 220 }).finished;
+  return;   // このあと候補を元の位置へ戻す
+}
+// 正解: 矢印を1本ずつ伸ばす
 for (const [i, line] of newLines.entries()) {
   await Promise.all([
     line.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
@@ -834,12 +926,18 @@ nodes.forEach((node, i) => node.animate([
   { transform: 'translateY(0)' }, { transform: 'translateY(-8px)', offset: .4 }, { transform: 'translateY(0)' }
 ], { duration: 320, delay: i * 70, easing: 'ease-out' }));`,
       reduced: `@media (prefers-reduced-motion: reduce) {
-  /* 線は描き足さず、不透明度で出す。完成は枠の光で示す */
+  /* 線は描き足さず、不透明度で出す。溜めは青い縁、不正解は赤い縁、完成は枠の光で示す */
+  .hole.is-checking { animation: hole-glow .6s ease-in both; }
+  .hole.is-ng { animation: ng-ring .45s; }
+  .cand.is-ejected { animation: cand-out .22s forwards; }
   .new-line { stroke-dashoffset: 0; opacity: 0; }
   .is-linked .new-line { animation: line-fade .26s forwards; }
   .is-linked .tag-new { animation: line-fade .24s .16s both; }
   .is-complete .node { animation: node-glow .32s; }
 }
+@keyframes hole-glow { from { box-shadow: none; } to { box-shadow: 0 0 0 3px rgba(110, 168, 255, .9); } }
+@keyframes ng-ring { 0%, 50% { box-shadow: 0 0 0 2px #ff5a5f; } }
+@keyframes cand-out { to { opacity: 0; } }
 @keyframes line-fade { to { opacity: 1; } }
 @keyframes node-glow { from { box-shadow: 0 0 0 3px rgba(110, 168, 255, .9); } }`
     }
@@ -973,13 +1071,13 @@ nodes.forEach((node, i) => node.animate([
   {
     id: 'item-get',
     cat: 'game',
-    name: '入手と登録の知らせ',
+    name: '入手と登録（中央で見せてから収納）',
     feel: '収集・ご褒美',
-    use: 'リストの中からアイテムを拾う、キーワードを図鑑に登録する',
+    use: 'アイテムを拾う、キーワードを図鑑に登録する。一度大きく見せてから、持ち物へしまう',
     ms: 420,
-    msLabel: 'アイテムがアイコンへ飛ぶまで',
+    msLabel: '中央からアイコンへ収まるまで（中央で見せるのは 450ms）',
     easing: 'cubic-bezier(.4, 0, .6, 1)',
-    desc: 'リストの中の光っている行を押すと、行が光り、その位置にアイテムが弾んで現れ、弧を描いて右上のアイテムのアイコンへ吸い込まれる。アイコンは潰れて伸びて戻り（着地の手応え）、件数が弾んで増え、下に知らせが出る。下線のキーワードを押すと、同じ動きで図鑑のアイコンへ入る。効果音の目安: 押下0ms、吸い込み約540ms。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: 'リストの中の光っている行を押すと、行が光り、その位置にアイテムが弾んで現れ、画面の中央へ大きく飛び出す（背景は暗くなる）。少し止めて見せたあと、弧を描いて右上のアイテムのアイコンへ小さく吸い込まれる。アイコンは潰れて伸びて戻り（着地の手応え）、件数が弾んで増え、下に知らせが出る。下線のキーワードを押すと、同じ動きで図鑑のアイコンへ入る。効果音の目安: 押下0ms、中央に出る約360ms、収納の開始約900ms、着地約1300ms。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `<div class="gm-doc">
           <small>リスト</small>
@@ -992,10 +1090,11 @@ nodes.forEach((node, i) => node.animate([
           <span class="gm-icon" data-kind="item">アイテム<b>2</b></span>
           <span class="gm-icon" data-kind="term">図鑑<b>5</b></span>
         </div>
+        <div class="gm-getdim" aria-hidden="true"></div>
         <div class="gm-get-toast" role="status"></div>
         ${talkBox('光っている行と、下線のキーワードを押してください。')}`,
       init(k) {
-        const toast = k.$('.gm-get-toast');
+        const toast = k.$('.gm-get-toast'), dim = k.$('.gm-getdim');
         const obtain = async (/** @type {HTMLElement} */ src, /** @type {'item' | 'term'} */ kind) => {
           if (src.classList.contains('is-got')) return;
           src.classList.add('is-got');
@@ -1011,18 +1110,42 @@ nodes.forEach((node, i) => node.animate([
           outer.style.left = `${s.cx - t.w / 2}px`;
           outer.style.top = `${s.cy - t.h / 2}px`;
           const dx = d.cx - s.cx, dy = d.cy - s.cy;
+          // 中央（会話枠より上）の位置
+          const cx = k.root.clientWidth / 2, cy = k.root.clientHeight * .36;
+          const x1 = cx - s.cx, y1 = cy - s.cy;
+          // 1 押した位置に出る
           await k.done([
             k.a(src, [{ backgroundColor: 'rgba(255, 210, 63, .5)' }, { backgroundColor: 'rgba(255, 210, 63, 0)' }], 500, { fill: 'none' }),
             k.a(inner, r ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.2)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }], 220, { easing: 'ease-out' }),
           ]);
-          await k.wait(120);
-          await k.done(r
-            ? [k.a(inner, [{ opacity: 1 }, { opacity: 0 }], 200, { easing: 'linear' })]
-            : [
-              k.a(outer, [{ transform: 'translateX(0)' }, { transform: `translateX(${dx}px)` }], 420, { easing: 'cubic-bezier(.4, 0, .6, 1)' }),
+          await k.wait(HIT_STOP.light);
+          // 2 画面の中央へ大きく飛び出す（背景は暗くなる）。少し行き過ぎて収まる
+          if (r) {
+            outer.style.left = `${cx - t.w / 2}px`;
+            outer.style.top = `${cy - t.h / 2}px`;
+            outer.classList.add('is-big');
+          }
+          await k.done([
+            k.a(dim, [{ opacity: 0 }, { opacity: .6 }], 260, { easing: 'ease-out', fill: 'forwards' }),
+            ...(r ? [k.a(inner, [{ opacity: 0 }, { opacity: 1 }], 220, { easing: 'linear' })] : [
+              k.a(outer, [{ transform: 'translateX(0)' }, { transform: `translateX(${x1}px)` }], 360, { easing: 'cubic-bezier(.2, .8, .2, 1)' }),
               k.a(inner, [
-                { transform: 'translateY(0) scale(1)', opacity: 1, easing: 'ease-out' },
-                { transform: `translateY(${Math.min(dy, 0) - 40}px) scale(.8)`, opacity: 1, offset: .35, easing: 'ease-in' },
+                { transform: 'translateY(0) scale(1)', easing: 'cubic-bezier(.2, .8, .2, 1)' },
+                { transform: `translateY(${y1}px) scale(${BIG * 1.12})`, offset: .75 },
+                { transform: `translateY(${y1}px) scale(${BIG})` },
+              ], 360),
+            ]),
+          ]);
+          await k.wait(450);
+          // 3 弧を描いて、アイコンへ小さく吸い込まれる
+          await k.done(r
+            ? [k.a(inner, [{ opacity: 1 }, { opacity: 0 }], 200, { easing: 'linear' }), k.a(dim, [{ opacity: .6 }, { opacity: 0 }], 260, { fill: 'forwards' })]
+            : [
+              k.a(dim, [{ opacity: .6 }, { opacity: 0 }], 420, { fill: 'forwards' }),
+              k.a(outer, [{ transform: `translateX(${x1}px)` }, { transform: `translateX(${dx}px)` }], 420, { easing: 'cubic-bezier(.4, 0, .6, 1)' }),
+              k.a(inner, [
+                { transform: `translateY(${y1}px) scale(${BIG})`, easing: 'ease-out' },
+                { transform: `translateY(${Math.min(y1, dy) - 30}px) scale(${BIG * .7})`, offset: .35, easing: 'ease-in' },
                 { transform: `translateY(${dy}px) scale(.3)`, opacity: .6 },
               ], 420),
             ]);
@@ -1055,13 +1178,24 @@ nodes.forEach((node, i) => node.animate([
       },
     }),
     code: {
-      css: `/* 弧を描いて飛ぶ: 外側（横）と内側（縦）に別のイージングをかける。--dx, --dy はアイコンまでの距離 */
-.token.is-flying { animation: fly-x .42s cubic-bezier(.4, 0, .6, 1) forwards; }
-.token.is-flying > * { animation: fly-y .42s forwards; }
-@keyframes fly-x { to { transform: translateX(var(--dx)); } }
+      css: `/* 1. 中央へ大きく飛び出す: 外側（横）と内側（縦＋拡大）に分ける。--x1, --y1 は中央までの距離 */
+.token.is-show { animation: show-x .36s cubic-bezier(.2, .8, .2, 1) forwards; }
+.token.is-show > * { animation: show-y .36s forwards; }
+@keyframes show-x { to { transform: translateX(var(--x1)); } }
+@keyframes show-y {
+  from { animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  75%  { transform: translateY(var(--y1)) scale(2.69); }
+  to   { transform: translateY(var(--y1)) scale(2.4); }
+}
+.dim.is-on { animation: dim-in .26s ease-out forwards; }
+@keyframes dim-in { to { opacity: .6; } }
+/* 2. 少し止めてから、弧を描いて収納: 外側（横）と内側（縦）に別のイージングをかける。--dx, --dy はアイコンまでの距離 */
+.token.is-store { animation: fly-x .42s cubic-bezier(.4, 0, .6, 1) forwards; }
+.token.is-store > * { animation: fly-y .42s forwards; }
+@keyframes fly-x { from { transform: translateX(var(--x1)); } to { transform: translateX(var(--dx)); } }
 @keyframes fly-y {
-  from { animation-timing-function: ease-out; }
-  35%  { transform: translateY(calc(min(var(--dy), 0px) - 40px)) scale(.8); animation-timing-function: ease-in; }
+  from { transform: translateY(var(--y1)) scale(2.4); animation-timing-function: ease-out; }
+  35%  { transform: translateY(calc(min(var(--y1), var(--dy)) - 30px)) scale(1.7); animation-timing-function: ease-in; }
   to   { transform: translateY(var(--dy)) scale(.3); opacity: .6; }
 }
 /* 着地: 潰れて伸びて戻る。件数は弾む */
@@ -1072,13 +1206,26 @@ nodes.forEach((node, i) => node.animate([
 }
 .icon.is-landed b { animation: count-pop .3s ease-out .06s; }
 @keyframes count-pop { from { transform: scale(.3); } 60% { transform: scale(1.3); } }`,
-      waapi: `// 外側で横、内側で縦に動かすと、イージングの違いで弧になる
+      waapi: `// 中央へ: 外側で横、内側で縦と拡大。少し行き過ぎて収まる
+dim.animate([{ opacity: 0 }, { opacity: .6 }], { duration: 260, fill: 'forwards' });
 await Promise.all([
-  outer.animate([{ transform: 'translateX(0)' }, { transform: \`translateX(\${dx}px)\` }],
+  outer.animate([{ transform: 'translateX(0)' }, { transform: \`translateX(\${x1}px)\` }],
+    { duration: 360, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' }).finished,
+  inner.animate([
+    { transform: 'translateY(0) scale(1)', easing: 'cubic-bezier(.2, .8, .2, 1)' },
+    { transform: \`translateY(\${y1}px) scale(2.69)\`, offset: .75 },
+    { transform: \`translateY(\${y1}px) scale(2.4)\` }
+  ], { duration: 360, fill: 'forwards' }).finished,
+]);
+await wait(450);   // 見せる時間
+// 収納: 外側で横、内側で縦に動かすと、イージングの違いで弧になる
+dim.animate([{ opacity: .6 }, { opacity: 0 }], { duration: 420, fill: 'forwards' });
+await Promise.all([
+  outer.animate([{ transform: \`translateX(\${x1}px)\` }, { transform: \`translateX(\${dx}px)\` }],
     { duration: 420, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' }).finished,
   inner.animate([
-    { transform: 'translateY(0) scale(1)', easing: 'ease-out' },
-    { transform: \`translateY(\${Math.min(dy, 0) - 40}px) scale(.8)\`, offset: .35, easing: 'ease-in' },
+    { transform: \`translateY(\${y1}px) scale(2.4)\`, easing: 'ease-out' },
+    { transform: \`translateY(\${Math.min(y1, dy) - 30}px) scale(1.7)\`, offset: .35, easing: 'ease-in' },
     { transform: \`translateY(\${dy}px) scale(.3)\`, opacity: .6 }
   ], { duration: 420, fill: 'forwards' }).finished,
 ]);
@@ -1088,11 +1235,13 @@ icon.animate([
   { transform: 'scale(.9, 1.12)', offset: .55 }, { transform: 'scale(1)' }
 ], { duration: 320, easing: 'ease-out' });`,
       reduced: `@media (prefers-reduced-motion: reduce) {
-  /* 飛ばさず、その場で消す。アイコンは明るさ、件数は不透明度で知らせる */
-  .token.is-flying, .token.is-flying > * { animation: token-out .2s linear forwards; }
+  /* 飛ばさず、中央に大きく（サイズで）出して、その場で消す。アイコンは明るさ、件数は不透明度で知らせる */
+  .token.is-show, .token.is-show > * { animation: token-in .22s linear both; }
+  .token.is-store, .token.is-store > * { animation: token-out .2s linear forwards; }
   .icon.is-landed { animation: icon-glow .32s; }
   .icon.is-landed b { animation: count-fade .3s; }
 }
+@keyframes token-in { from { opacity: 0; } }
 @keyframes token-out { to { opacity: 0; } }
 @keyframes icon-glow { from { filter: brightness(1.8); } }
 @keyframes count-fade { from { opacity: .3; } }`
