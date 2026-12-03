@@ -286,8 +286,10 @@ export const SWAP_MOTIONS = [
   --under: clamp(0, var(--d), 3);
   transform: translate(calc(var(--out) * 240px), calc(var(--out) * -14px + var(--under) * 14px))
     rotate(calc(var(--out) * 14deg)) scale(calc(1 - var(--under) * .07));
+  /* 抜けたカード（1枚以上前）と、奥すぎるカード（3枚より後）は消す */
+  opacity: clamp(0, min(1.6 + var(--d), 3 - var(--d)), 1);
   /* 重なり順（z-index）は、--d が小さいほど上。JS で入れる */`,
-    "d < 0 ? { transform: `translate(${d * 240}px, ${d * -14}px) rotate(${d * 14}deg) scale(1)`, zIndex: 100 - Math.round(d * 10) } : { transform: `translate(0, ${Math.min(d, 3) * 14}px) rotate(0deg) scale(${1 - Math.min(d, 3) * .07})`, zIndex: 100 - Math.round(d * 10) }"),
+    "d < 0 ? { transform: `translate(${d * 240}px, ${d * -14}px) rotate(${d * 14}deg) scale(1)`, opacity: Math.min(1, Math.max(0, 1.6 + d)), zIndex: 100 - Math.round(d * 10) } : { transform: `translate(0, ${Math.min(d, 3) * 14}px) rotate(0deg) scale(${1 - Math.min(d, 3) * .07})`, opacity: Math.min(1, Math.max(0, 3 - d)), zIndex: 100 - Math.round(d * 10) }"),
   },
   {
     id: 'swap-focus',
@@ -308,7 +310,8 @@ export const SWAP_MOTIONS = [
     }),
     code: code(`  transform: translateX(calc(var(--d) * 118px)) scale(calc(1 - min(var(--a), 1.5) * .22));
   filter: brightness(calc(1 - min(var(--a), 1) * .45));
+  opacity: clamp(0, 1.4 - var(--a) * .35, 1);
   /* 重なり順（z-index）は、中央に近いほど上。JS で入れる */`,
-    "{ transform: `translateX(${d * 118}px) scale(${1 - Math.min(Math.abs(d), 1.5) * .22})`, filter: `brightness(${1 - Math.min(Math.abs(d), 1) * .45})`, zIndex: 100 - Math.round(Math.abs(d) * 10) }"),
+    "{ transform: `translateX(${d * 118}px) scale(${1 - Math.min(Math.abs(d), 1.5) * .22})`, opacity: Math.min(1, Math.max(0, 1.4 - Math.abs(d) * .35)), filter: `brightness(${1 - Math.min(Math.abs(d), 1) * .45})`, zIndex: 100 - Math.round(Math.abs(d) * 10) }"),
   },
 ];
