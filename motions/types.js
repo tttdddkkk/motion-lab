@@ -19,7 +19,7 @@
  * @property {(x?: number, y?: number) => Promise<unknown>} run  再生する。x, y はタップ位置（リップルなど）
  */
 
-/** @typedef {'button' | 'transition' | 'comment' | 'notice' | 'expand' | 'text'} MotionCategory */
+/** @typedef {'button' | 'transition' | 'comment' | 'notice' | 'expand' | 'text' | 'game'} MotionCategory */
 
 /**
  * ビューアに表示する、コピー用のコード（表示用の文字列。setup の実装とは手で合わせる）。
