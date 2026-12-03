@@ -10,10 +10,10 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@storybook/addon-vitest": "^10.6.7",
-    "@storybook/html-vite": "^10.6.7",
+    "@storybook/addon-vitest": "^10.6.8",
+    "@storybook/html-vite": "^10.6.8",
     "@types/node": "^26.6.6",
-    "@vitest/browser-playwright": "^5.1.0",
+    "@vitest/browser-playwright": "^5.1.1",
     "jscpd": "5.4.3",
     "playwright": "^1.65.1",
     "storybook": "^10.6.7",
