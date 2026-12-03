@@ -1,10 +1,12 @@
 /* モーション定義: ゲーム演出。会話シーンの上で、プレイヤーの操作に応える演出（docs/adr/0026）。motions.js が集めて MOTIONS にする。追加したら stories/motions.stories.js にも1行足す */
-import { q, qa } from '../dom.js';
-import { cancelAll, settle } from '../runtime.js';
+import { cancelAll } from '../runtime.js';
+import { demo, asset, press } from '../kit.js';
+
+/** @typedef {import('../kit.js').Kit} Kit */
 
 /*
  * このカテゴリの共通の決まり（ADR 0026）
- * - 絵は素材（画像）を使う前提。デモでは差し替えられる「素材の枠」（.gm-asset）を置き、動きは枠ごとにかける
+ * - 絵は素材（画像）を使う前提。デモでは差し替えられる「素材の枠」（.asset-frame）を置き、動きは枠ごとにかける
  * - デモは操作できる。押した瞬間に反応を返し（press）、決まる瞬間は少し止め（HIT_STOP）、成功は軽く、失敗は短く重く見せる
  * - 演出中にタップすると、終わりの状態まで飛ぶ（skip）。何度も見る演出を待たせない
  * - 時間はすべて ctx.dur を通す（再生速度の切り替えと、ストーリーのテストの早送りが効く）
@@ -23,143 +25,17 @@ const RING_RED = '0 0 0 2px rgba(255, 90, 95, 1)';
 const GLOW_ON = '0 0 0 3px rgba(110, 168, 255, .9)';
 const GLOW_OFF = '0 0 0 3px rgba(110, 168, 255, 0)';
 
-/* 再生し直しで止めた待ち・アニメーションの例外は、止めただけなので握りつぶす */
-const CANCELLED = Symbol('cancelled');
-const ignoreStop = (/** @type {unknown} */ e) => {
-  if (e !== CANCELLED && !(e instanceof DOMException && e.name === 'AbortError')) throw e;
-};
-
 /**
- * デモの道具一式。描き直すたびに作り直す（前の描画の待ちは、そのとき取り消す）。
- * @param {HTMLElement} root
- * @param {import('../types.js').Ctx} ctx
- */
-function makeKit(root, ctx) {
-  // 別のデモに描き換えられた（root がステージから外れた）か、一度文書に入ったあと外された（ストーリーの切り替えなど）ら false。
-  // 文書に入る前（ストーリーの描画中）は生きているとみなす
-  const stage = root.parentElement;
-  let attached = false;
-  const alive = () => {
-    if (root.parentElement !== stage) return false;
-    if (root.isConnected) attached = true;
-    return root.isConnected || !attached;
-  };
-  /** @type {Set<{ fire: () => void, cancel: () => void }>} */
-  const timers = new Set();
-  /** @type {Set<Promise<unknown>>} */
-  const active = new Set();
-  let skipping = false;
-  let disposed = false;
-  const kit = {
-    root,
-    reduced: () => ctx.reduced(),
-    $: (/** @type {string} */ selector) => q(root, selector),
-    $$: (/** @type {string} */ selector) => qa(root, selector),
-    /**
-     * 再生速度を反映してアニメーションを作る。飛ばしている最中なら、すぐ終わりの状態にする
-     * @param {Element} el
-     * @param {Keyframe[]} frames
-     * @param {number} ms
-     * @param {{ delay?: number, easing?: string, fill?: FillMode, iterations?: number }} [extra]
-     */
-    a(el, frames, ms, { delay = 0, ...extra } = {}) {
-      if (!alive()) throw CANCELLED;   // 描き換えられたら、残った演出はそこで止める
-      const anim = el.animate(frames, { fill: 'both', ...extra, duration: ctx.dur(ms), delay: ctx.dur(delay) });
-      if (skipping) anim.finish();
-      return anim;
-    },
-    /** ms だけ待つ。描き直されたら CANCELLED で終わる。飛ばしている最中は待たない */
-    wait(/** @type {number} */ ms) {
-      if (skipping) return Promise.resolve();
-      if (disposed || !alive()) return Promise.reject(CANCELLED);
-      return new Promise((resolve, reject) => {
-        const t = {
-          fire: () => { clearTimeout(id); timers.delete(t); resolve(undefined); },
-          cancel: () => { clearTimeout(id); timers.delete(t); reject(CANCELLED); },
-        };
-        const id = setTimeout(() => (alive() ? t.fire() : t.cancel()), ctx.dur(ms));
-        timers.add(t);
-      });
-    },
-    /** アニメーションがすべて終わるまで待つ */
-    done: (/** @type {Animation[]} */ anims) => Promise.all(anims.map(x => x.finished)),
-    /** 一続きの演出を始める。演出が続いている間は busy になり、タップで飛ばせる */
-    play(/** @type {() => Promise<unknown>} */ fn) {
-      const p = Promise.resolve().then(fn).catch(ignoreStop);
-      active.add(p);
-      p.then(() => active.delete(p));
-      return p;
-    },
-    /** 要素の位置と大きさ（root から。変形の影響を受けない offset で測る） */
-    pos(/** @type {HTMLElement} */ el) {
-      let x = 0, y = 0;
-      for (let n = /** @type {HTMLElement | null} */ (el); n && n !== root; n = /** @type {HTMLElement | null} */ (n.offsetParent)) {
-        x += n.offsetLeft; y += n.offsetTop;
-      }
-      return { x, y, w: el.offsetWidth, h: el.offsetHeight, cx: x + el.offsetWidth / 2, cy: y + el.offsetHeight / 2 };
-    },
-    dispose() {
-      disposed = true;
-      [...timers].forEach(t => t.cancel());
-      cancelAll(root);
-    },
-  };
-
-  /* 演出中のタップは、操作ではなく「飛ばす」として扱う。演出が終わるまで、待ちとアニメーションを先送りし続ける */
-  const skip = async () => {
-    skipping = true;
-    try {
-      for (let i = 0; i < 100 && active.size; i++) {
-        root.getAnimations({ subtree: true }).forEach(x => { if (Number.isFinite(Number(x.effect?.getComputedTiming().endTime))) x.finish(); });
-        [...timers].forEach(t => t.fire());
-        await new Promise(r => setTimeout(r, 0));
-      }
-    } finally {
-      skipping = false;
-    }
-  };
-  root.addEventListener('click', e => {
-    if (!active.size) return;
-    e.stopPropagation();
-    e.preventDefault();
-    skip();
-  }, true);
-  return kit;
-}
-
-/** @typedef {ReturnType<typeof makeKit>} Kit */
-
-/**
- * ゲーム演出のデモの共通部分。
- * run は、描き直してから autoplay（操作の見本）を流し、すべての動きが終わるまで待つ。
- * init は描き直すたびに呼ばれ、操作（クリックなど）を結び付けて、autoplay が使う操作の関数を返す
+ * ゲーム演出のデモ（会話シーンの舞台と、画面全体の光の層を付ける）
  * @template T
  * @param {HTMLElement} stage
  * @param {import('../types.js').Ctx} ctx
  * @param {{ html: string, init: (k: Kit) => T, autoplay: (k: Kit, api: T) => Promise<unknown> }} spec
  */
-function gameDemo(stage, ctx, { html, init, autoplay }) {
-  /** @type {Kit | null} */
-  let kit = null;
-  const mount = () => {
-    kit?.dispose();
-    stage.innerHTML = `<div class="gm${ctx.reduced() ? ' is-reduced' : ''}">${html}<div class="gm-flash" aria-hidden="true"></div></div>`;
-    const k = kit = makeKit(q(stage, '.gm'), ctx);
-    return { k, api: init(k) };
-  };
-  mount();
-  const run = async () => {
-    const { k, api } = mount();
-    await k.play(() => autoplay(k, api));
-    await Promise.all(k.root.getAnimations({ subtree: true }).map(settle));
-  };
-  return { run };
-}
+const gameDemo = (stage, ctx, { html, ...spec }) => demo(stage, ctx, { ...spec, cls: 'gm', html: `${html}<div class="gm-flash" aria-hidden="true"></div>` });
 
 /* ---- 素材の枠と、場面の部品 ---- */
 
-/* 差し替える素材の枠。label は何の素材かを書く */
-const asset = (/** @type {string} */ label, cls = '') => `<div class="gm-asset ${cls}"><span>${label}</span></div>`;
 /* 背景とキャラの立ち絵（揺らすときは .gm-world ごと揺らす） */
 const WORLD = `<div class="gm-world">${asset('背景', 'gm-bg')}${asset('キャラの立ち絵', 'gm-chara')}</div>`;
 /* 名前つきの台詞枠 */
@@ -167,12 +43,6 @@ const talkBox = (/** @type {string} */ line, name = 'キャラ名') =>
   `<div class="gm-box"><span class="gm-name">${name}</span><p class="gm-line">${line}</p></div>`;
 
 /* ---- 共通の反応 ---- */
-
-/* 押した瞬間の反応（沈む）。pointerdown で呼ぶと、離すのを待たずに返せる */
-const press = (/** @type {Kit} */ k, /** @type {Element} */ el) => k.a(el, k.reduced()
-  ? [{ filter: 'brightness(1)' }, { filter: 'brightness(1.5)', offset: .3 }, { filter: 'brightness(1)' }]
-  : [{ transform: 'scale(1)' }, { transform: 'scale(.92)', offset: .3 }, { transform: 'scale(1)' }],
-180, { easing: 'ease-out', fill: 'none' });
 
 /* 押した瞬間に沈め（pointerdown）、離したら action を一続きの演出として始める（click） */
 const onTap = (/** @type {Kit} */ k, /** @type {HTMLElement} */ el, /** @type {() => Promise<unknown>} */ action) => {
