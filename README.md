@@ -9,7 +9,7 @@
 ## 公開URL
 
 - GitHub Pages: https://tttdddkkk.github.io/motion-lab/ （main への push で更新）
-- Netlify（本番）: https://motion-lab-tttdddkkk.netlify.app/ （手動デプロイのみ。main より古いことがある。ADR 0015）
+- Netlify（本番）: https://motion-lab-tttdddkkk.netlify.app/ （一般公開していないため、閲覧には Netlify へのログインが必要。手動デプロイのみで、main より古いことがある。ADR 0015）
 
 ## なぜ作るか
 
