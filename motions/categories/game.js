@@ -387,17 +387,18 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
     cat: 'game',
     name: 'アイテムを提示する（正解と不正解）',
     feel: '決定的・手応え',
-    use: 'アイテムを選んで提示する。正解なら衝撃、不正解ならはじき返される',
+    use: 'アイテムを選んで提示する。正解なら光が広がる派手な衝撃、不正解は横に揺れて無効になる',
     ms: 420,
     msLabel: 'アイテムの枠から中央に出るまで',
     easing: 'cubic-bezier(.2, .8, .2, 1.15)',
-    desc: '下のアイテムから1つを選ぶと、その枠が持ち上がる。「提示」を押すと、選んだ物が一度沈んでから（溜め）中央へ大きく飛び出し、少し止まる。正しい物（B）なら画面が光って揺れ、立ち絵がのけぞる。違う物なら見えない壁にはじかれて、傾きながらアイテムの枠へ戻る。効果音の目安: 提示0ms、着地約420ms（その後の止め120ms のあとに成否の音）。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '下のアイテムから1つを選ぶと、その枠が持ち上がる。「提示」を押すと、選んだ物が一度沈んでから（溜め）中央へ大きく飛び出し、少し止まる。正しい物（B）なら、光の玉と輪がパァっと広がり、カードが膨らんで、画面が強く光って揺れ、立ち絵がのけぞる。違う物なら、その場で横に首を振るように揺れ、赤い縁が出て、色が沈んで消える（光らず動かず、無効な感じ）。効果音の目安: 提示0ms、着地約420ms（その後の止め120ms のあとに成否の音）。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${WORLD}
         <div class="gm-tray">
           ${['A', 'B', 'C'].map(x => `<button type="button" class="gm-thumb" data-item="${x}">${asset(`アイテム ${x}`)}</button>`).join('')}
           <button type="button" class="gm-show-btn">提示</button>
         </div>
+        <div class="gm-burst" aria-hidden="true"></div><div class="gm-burst-ring" aria-hidden="true"></div>
         <div class="gm-card" aria-hidden="true">${asset('アイテムの画像')}</div>
         ${talkBox('テキストが入ります。')}`,
       init(k) {
@@ -427,10 +428,19 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
           await k.wait(HIT_STOP.heavy);
           if (picked.dataset.item === 'B') {
             line.textContent = '（正解のときのテキスト）';
+            const burst = k.$('.gm-burst'), ring = k.$('.gm-burst-ring');
+            // 正解: 光がパァっと広がる（光の玉・輪・カードの膨らみ・強いフラッシュ・揺れを同時に）
             await k.done([
-              ...flash(k, .8, 240),
-              ...shake(k, k.$('.gm-world'), 12, 420),
-              k.a(card, [{ boxShadow: '0 0 0 0 rgba(255, 210, 63, .9)' }, { boxShadow: '0 0 0 18px rgba(255, 210, 63, 0)' }], 500, { fill: 'none' }),
+              ...flash(k, 1, 360),
+              ...shake(k, k.$('.gm-world'), 16, 480),
+              k.a(burst, k.reduced()
+                ? [{ opacity: 0 }, { opacity: .9, offset: .2 }, { opacity: 0 }]
+                : [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.4)', opacity: 1, offset: .25 }, { transform: 'scale(3)', opacity: 0 }], 650, { easing: 'ease-out', fill: 'none' }),
+              ...(k.reduced() ? [] : [
+                k.a(ring, [{ transform: 'scale(.5)', opacity: 1 }, { transform: 'scale(3.2)', opacity: 0 }], 600, { easing: 'cubic-bezier(.1, .7, .3, 1)', fill: 'none' }),
+                k.a(card, [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: .25 }, { transform: 'scale(1)' }], 420, { easing: 'ease-out', fill: 'none' }),
+              ]),
+              k.a(card, [{ boxShadow: '0 0 0 0 rgba(255, 210, 63, .95)' }, { boxShadow: '0 0 0 26px rgba(255, 210, 63, 0)' }], 600, { fill: 'none' }),
               k.a(chara, k.reduced()
                 ? [{ filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }]
                 : [{ transform: 'translateX(0) skewX(0)' }, { transform: 'translateX(10px) skewX(-4deg)', offset: .2 }, { transform: 'translateX(0) skewX(0)' }], 500, { easing: 'ease-out', fill: 'none' }),
@@ -439,15 +449,13 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
             await k.done([k.a(card, [{ opacity: 1 }, { opacity: 0 }], 200, { fill: 'forwards' })]);
           } else {
             line.textContent = '（不正解のときのテキスト）';
+            // 不正解: その場で横に首を振るように揺れ、色が沈んで消える（動かない・光らない＝無効）
             await k.done(k.reduced()
               ? [...refuse(k, card), k.a(card, [{ opacity: 1 }, { opacity: 0 }], 200, { delay: 400 })]
               : [
-                ...refuse(k, card),
-                k.a(card, [
-                  { transform: 'translate(0, 0) scale(1) rotate(0)', opacity: 1, easing: 'ease-out' },
-                  { transform: 'translate(0, -10px) scale(1.04) rotate(-6deg)', opacity: 1, offset: .25, easing: 'ease-in' },
-                  { transform: `${start} rotate(10deg)`, opacity: 0 },
-                ], 420, { delay: 120 }),
+                k.a(card, [-18, 18, -14, 14, -8, 8, 0].map(x => ({ transform: `translateX(${x}px)` })), 380, { easing: 'linear', fill: 'none' }),
+                k.a(card, [{ boxShadow: RING_RED }, { boxShadow: RING_RED, offset: .6 }, { boxShadow: RING_OFF }], 500, { fill: 'none' }),
+                k.a(card, [{ filter: 'grayscale(0) brightness(1)', opacity: 1 }, { filter: 'grayscale(1) brightness(.6)', opacity: 1, offset: .3 }, { filter: 'grayscale(1) brightness(.6)', opacity: 0 }], 700, { fill: 'forwards' }),
               ]);
           }
         };
@@ -482,12 +490,17 @@ world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}p
   80%  { transform: translate(0, 0) scale(1.08); }
   to   { transform: translate(0, 0) scale(1); }
 }
-/* 失敗: はじかれて、傾きながら元の枠へ戻る */
-.card.is-refused { animation: refused .42s .12s both; }
-@keyframes refused {
-  25% { transform: translateY(-10px) scale(1.04) rotate(-6deg); animation-timing-function: ease-in; }
-  to  { transform: var(--from) rotate(10deg); opacity: 0; }
-}`,
+/* 正解: 光の玉と輪が広がり、カードが膨らむ */
+.burst { animation: burst .65s ease-out; }
+@keyframes burst { from { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.4); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+.ring { animation: ring .6s cubic-bezier(.1, .7, .3, 1); }
+@keyframes ring { from { transform: scale(.5); } to { transform: scale(3.2); opacity: 0; } }
+.card.is-correct { animation: pop .42s ease-out; }
+@keyframes pop { 25% { transform: scale(1.22); } }
+/* 不正解: その場で横に揺れ、色が沈んで消える */
+.card.is-refused { animation: no .38s linear, dim .7s forwards; }
+@keyframes no { 17% { transform: translateX(-18px); } 33% { transform: translateX(18px); } 50% { transform: translateX(-14px); } 67% { transform: translateX(14px); } 83% { transform: translateX(-8px); } }
+@keyframes dim { 30%, 70% { filter: grayscale(1) brightness(.6); } to { filter: grayscale(1) brightness(.6); opacity: 0; } }`,
       waapi: `// アイテムの枠の中心と、中央のカードの中心の差
 const start = \`translate(\${fx - cx}px, \${fy - cy}px) scale(\${thumbW / cardW})\`;
 await card.animate([
@@ -498,14 +511,15 @@ await card.animate([
 ], { duration: 420, fill: 'both' }).finished;
 await wait(120);   // ヒットストップ
 if (correct) {
-  flashLayer.animate([{ opacity: 0 }, { opacity: .8, offset: .15 }, { opacity: 0 }], { duration: 240 });
-  world.animate([0, -12, 10, -6, 3, 0].map(x => ({ transform: \`translateX(\${x}px)\` })), { duration: 420 });
+  flashLayer.animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 0 }], { duration: 360 });
+  burst.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.4)', opacity: 1, offset: .25 }, { transform: 'scale(3)', opacity: 0 }], { duration: 650, easing: 'ease-out' });
+  ring.animate([{ transform: 'scale(.5)', opacity: 1 }, { transform: 'scale(3.2)', opacity: 0 }], { duration: 600 });
+  card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: .25 }, { transform: 'scale(1)' }], { duration: 420 });
+  world.animate([0, -16, 13, -8, 4, 0].map(x => ({ transform: \`translateX(\${x}px)\` })), { duration: 480 });
 } else {
-  card.animate([
-    { transform: 'none', easing: 'ease-out' },
-    { transform: 'translateY(-10px) scale(1.04) rotate(-6deg)', offset: .25, easing: 'ease-in' },
-    { transform: start + ' rotate(10deg)', opacity: 0 }
-  ], { duration: 420, delay: 120, fill: 'both' });
+  // その場で横に揺らし、色を沈めて消す
+  card.animate([-18, 18, -14, 14, -8, 8, 0].map(x => ({ transform: \`translateX(\${x}px)\` })), { duration: 380 });
+  card.animate([{ filter: 'none' }, { filter: 'grayscale(1) brightness(.6)', offset: .3 }, { filter: 'grayscale(1) brightness(.6)', opacity: 0 }], { duration: 700, fill: 'forwards' });
 }`,
       reduced: `@media (prefers-reduced-motion: reduce) {
   /* 飛ばさず、中央に不透明度だけで出す。成否は光（成功）と赤い縁（失敗）で示す */

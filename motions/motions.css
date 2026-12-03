@@ -345,6 +345,9 @@
 .gm.is-reduced .gm-thumb.is-picked { transform: none; }
 .gm-show-btn { align-self: center; margin-left: 4px; white-space: nowrap; flex-shrink: 0; background: var(--accent); color: var(--on-accent) !important; }
 .gm-card { position: absolute; z-index: 4; top: 70px; left: 50%; width: 150px; height: 150px; margin-left: -75px; border-radius: 12px; opacity: 0; box-shadow: 0 16px 30px rgba(0,0,0,.5); }
+.gm-burst, .gm-burst-ring { position: absolute; z-index: 3; top: 70px; left: 50%; width: 150px; height: 150px; margin-left: -75px; border-radius: 50%; opacity: 0; pointer-events: none; }
+.gm-burst { background: radial-gradient(circle, #fff 0%, rgba(255, 224, 120, .95) 35%, rgba(255, 190, 40, 0) 70%); }
+.gm-burst-ring { border: 4px solid #ffd23f; }
 .gm-card .gm-asset { width: 100%; height: 100%; background-color: #3a4258; }
 /* 2つの欄 */
 .gm-sentence { position: absolute; z-index: 1; top: 24px; left: 14px; right: 14px; margin: 0; padding: 12px; border-radius: 10px; background: rgba(10,14,22,.85); font-size: 14px; line-height: 1.8; }
