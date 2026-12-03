@@ -1,6 +1,6 @@
 /* モーション定義: 展開。motions.js が集めて MOTIONS にする。追加したら stories/motions.stories.js にも1行足す */
 import { q, qa } from '../dom.js';
-import { scaleOf } from '../runtime.js';
+import { scaleOf, settle, cancelAll } from '../runtime.js';
 
 /* 持ち上げ・降りる・フェード・中身の出現に使う、出だしが速く、ゆっくり止まるイージング */
 const LIFT = 'cubic-bezier(.2, 0, 0, 1)';
@@ -68,7 +68,7 @@ function createOverlayFlow({ ctx, stage, root, overlay, bg, closeBtn, triggers, 
   };
 
   const resetAll = () => {
-    stage.getAnimations({ subtree: true }).forEach(x => x.cancel());
+    cancelAll(stage);
     overlay.classList.remove('is-open');
     reset();
     current = -1; busy = false;
@@ -629,12 +629,12 @@ async function dismiss(picked) {
             detailOf(next).animate([{ height: '0px', opacity: 0 }, { height: `${nextH}px`, opacity: 1 }], opt),
           );
         }
-        return Promise.all(anims.map(x => x.finished.catch(() => {})));
+        return Promise.all(anims.map(settle));
       };
 
       const run = async () => {
         const my = ++token;
-        stage.getAnimations({ subtree: true }).forEach(x => x.cancel());
+        cancelAll(stage);
         mark(0);
         let last = Promise.resolve(/** @type {unknown} */ (undefined));
         for (let i = 1; i < items.length; i++) {

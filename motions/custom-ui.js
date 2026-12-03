@@ -4,8 +4,8 @@ import {
   PRESETS, SUBJECTS, EFFECTS, DEFAULT_SUBJECT, DURATION_RANGE, DELAY_RANGE, effectOf, makeLayer, addableEffects, moveLayer,
   totalMs, timeline, buildCustomTracks, encodeLayers, decodeLayers, toCustomWaapi, toCustomJson
 } from './custom.js';
-import { q } from './dom.js';
-import { esc, REDUCED_NOTICE_HTML, bindReducedGate, playTracks } from './player.js';
+import { q, esc, copyWithFeedback } from './dom.js';
+import { REDUCED_NOTICE_HTML, bindReducedGate, playTracks } from './player.js';
 
 /* params は入れ子なので、出発点を編集しても元の PRESETS が変わらないよう、コピーして使う */
 const cloneLayers = layers => layers.map(l => ({ ...l, params: { ...l.params } }));
@@ -200,7 +200,7 @@ export function mountCustom({ root }) {
     autoPlay();   // スライダーは離したとき、セレクトは選んだときに再生し直す
   });
 
-  root.addEventListener('click', async e => {
+  root.addEventListener('click', e => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!b || !root.contains(b)) return;
     const { act, addEffect, preset, tab, subject } = b.dataset;
@@ -228,11 +228,7 @@ export function mountCustom({ root }) {
     } else if (subject) { state.subject = subject; restructure(`[data-subject="${subject}"]`); }
     else if (tab === 'waapi' || tab === 'json') { state.tab = tab; render(); focusAfter(`[data-tab="${tab}"]`); }
     else if (b.dataset.copy !== undefined || b.dataset.share !== undefined) {
-      const text = b.dataset.share !== undefined ? location.href : outputText();
-      const label = b.dataset.label ??= b.textContent ?? '';
-      try { await navigator.clipboard.writeText(text); b.textContent = 'コピーしました'; }
-      catch { b.textContent = '失敗'; }
-      setTimeout(() => { b.textContent = label; }, 1200);
+      copyWithFeedback(b, b.dataset.share !== undefined ? location.href : outputText());
     }
   });
 

@@ -1,5 +1,5 @@
 import { MOTIONS, makeCtx } from './motions.js';
-import { q } from './dom.js';
+import { q, copyWithFeedback } from './dom.js';
 
 /* ============================================================
    ビューア本体
@@ -180,13 +180,7 @@ const syncNarrow = () => {
 narrow.addEventListener('change', syncNarrow);
 loopBox.onchange = () => { if (loopBox.checked) play(); else state.runId++; };
 reducedBox.onchange = play;
-$('copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText($('code').textContent ?? '');
-    $('copy').textContent = 'コピーしました';
-  } catch { $('copy').textContent = '失敗'; }
-  setTimeout(() => $('copy').textContent = 'コピー', 1200);
-};
+$('copy').onclick = () => copyWithFeedback($('copy'), $('code').textContent ?? '');
 document.addEventListener('keydown', e => {
   const target = /** @type {HTMLElement} */ (e.target);
   if (e.key === 'Escape') setFull(false);

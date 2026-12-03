@@ -14,6 +14,12 @@ export function makeCtx({ rate = () => 1, reduced = () => false } = {}) {
 export const settle = animation => animation.finished.catch(() => {});
 
 /**
+ * el と、その中のアニメーションをすべて止める（再生し直す前の後片付け）。
+ * @param {Element} el
+ */
+export const cancelAll = el => el.getAnimations({ subtree: true }).forEach(a => a.cancel());
+
+/**
  * 要素の画面上の幅 ÷ 本来の幅。ビューアはスマホ幅でプレビューを縮小して表示するため、
  * getBoundingClientRect() や clientX で測った座標は、この倍率で割らないと、デモ内の座標（px）と合わない。
  * 縮小していなければ 1。測る対象は、自分では変形しない要素（ステージ）を渡す

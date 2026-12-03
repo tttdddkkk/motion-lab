@@ -3,7 +3,8 @@ import {
   COMPARE_GROUPS, SECTIONS, PAIR_SECTION, EASING_PRESETS,
   buildTracks, formatParams, toWaapiJson
 } from './compare.js';
-import { esc, REDUCED_NOTICE_HTML, bindReducedGate, playTracks } from './player.js';
+import { esc, copyWithFeedback } from './dom.js';
+import { REDUCED_NOTICE_HTML, bindReducedGate, playTracks } from './player.js';
 
 /* 「どれを指している？」の選択肢の記号（A, B, C） */
 const LETTERS = 'ABC';
@@ -138,12 +139,9 @@ export function mountCompare({ root, nav }) {
         card.over = {}; dur.value = variant.params.duration; ease.value = original; refresh();
       };
       el.querySelector('[data-play]').onclick = () => play(card);
-      el.querySelector('[data-copy]').onclick = async e => {
-        const btn = e.currentTarget;
+      el.querySelector('[data-copy]').onclick = e => {
         const { tracks } = buildTracks(group, variant, card.over);
-        try { await navigator.clipboard.writeText(toWaapiJson(variant, tracks)); btn.textContent = 'コピーしました'; }
-        catch { btn.textContent = '失敗'; }
-        setTimeout(() => { btn.textContent = 'パラメータをコピー'; }, 1200);
+        copyWithFeedback(e.currentTarget, toWaapiJson(variant, tracks));
       };
       if (group.needs === 'clip-path' && !clipSupported()) {
         const note = el.querySelector('[data-note]');

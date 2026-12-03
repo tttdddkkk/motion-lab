@@ -1,5 +1,6 @@
 import { expect } from 'storybook/test';
 import { MOTIONS, makeCtx } from '../motions/motions.js';
+import { cancelAll } from '../motions/runtime.js';
 
 export default {
   title: 'Motions',
@@ -23,9 +24,6 @@ const startDemo = async (motion, stage, reduced = false) => {
   motion.setup(stage, fastCtx(reduced)).run().catch(() => {});
   await frame();
 };
-
-/* stage の中のアニメーションをすべて止める（自動再生や前の検証の残りを消す） */
-const cancelAll = stage => stage.getAnimations({ subtree: true }).forEach(a => a.cancel());
 
 /* シークバー（input[type=range]）を、ユーザーがドラッグしたときと同じ順で操作する。value は 0〜1000 */
 const seekTo = (range, value) => {
