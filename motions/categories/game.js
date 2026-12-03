@@ -260,7 +260,7 @@ export const GAME_MOTIONS = [
     ms: 160,
     msLabel: '小さな増加で上がる（大きな増加は溜め 250ms → 450ms）',
     easing: 'cubic-bezier(.3, 1.4, .5, 1)',
-    desc: '右上のゲージ。「小」では即座に小さく上がり、増えた分が白く光ってから赤になり、バーが小さく震える。「大」では画面のふちが暗くなってバーが膨らみ（溜め）、一気に大きく上がって少し止まり、画面が揺れる。80%を超えると縁が脈打つ。下のボタンで試せる。効果音の目安: 小は0ms、大は溜めの開始と、上がりきる約450ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
+    desc: '右上のゲージ。「小」では即座に小さく上がり、増えた分が白く光ってから赤になり、バーが小さく震える。「大」では画面のふちが暗くなってバーが膨らみ（溜め）、一気に大きく上がって少し止まり、画面が揺れる。80%を超えると縁が3回脈打つ（動きを減らす設定では1回）。下のボタンで試せる。効果音の目安: 小は0ms、大は溜めの開始と、上がりきる約450ms後。 演出中にタップすると最後まで飛ばせる。自分で操作するときは「ループ」をオフにする。',
     setup: (stage, ctx) => gameDemo(stage, ctx, {
       html: `${WORLD}
         <div class="gm-vignette" aria-hidden="true"></div>
@@ -284,9 +284,9 @@ export const GAME_MOTIONS = [
           gain.style.width = `${to - from}%`;
           return k.a(gain, [{ opacity: 1, backgroundColor: '#fff' }, { opacity: 1, backgroundColor: RED, offset: .4 }, { opacity: 0, backgroundColor: RED }], 500, { fill: 'none' });
         };
-        /* 80%を超えたら縁を脈打たせる（3回） */
+        /* 80%を超えたら縁を脈打たせる（3回。動きを減らすときは点滅を抑えて1回） */
         const pulseIfDanger = (/** @type {number} */ v) => (v >= RATE.danger
-          ? [k.a(box, [{ boxShadow: RING_OFF }, { boxShadow: RING_RED }, { boxShadow: RING_OFF }], 700, { iterations: 3, fill: 'none' })]
+          ? [k.a(box, [{ boxShadow: RING_OFF }, { boxShadow: RING_RED }, { boxShadow: RING_OFF }], 700, { iterations: k.reduced() ? 1 : 3, fill: 'none' })]
           : []);
         const miss = async () => {
           const from = value, to = value = Math.min(100, value + 10);
@@ -380,9 +380,10 @@ await fill.animate([{ width: from + '%' }, { width: to + '%' }],
 await wait(120);   // ヒットストップ
 world.animate([0, -10, 8, -5, 2.5, 0].map(x => ({ transform: \`translateX(\${x}px)\` })), { duration: 380 });`,
       reduced: `@media (prefers-reduced-motion: reduce) {
-  /* 膨らませず、揺らさない。幅は一定の速さで変え、色と縁の脈打ちは残す */
+  /* 膨らませず、揺らさない。幅は一定の速さで変える。縁の脈打ちは点滅を抑えて1回にする */
   .rate.is-charging { transform: none; }
   .fill, .rate.is-surging .fill { transition: width .3s linear; }
+  .rate.is-danger { animation-iteration-count: 1; }
 }`
     }
   },
@@ -1396,13 +1397,16 @@ icon.animate([
           // 達した瞬間: 光って止まる
           await k.done(flash(k, .5, 120));
           await k.wait(HIT_STOP.heavy * 2);
-          // 色が抜けながら寄っていき、暗くなる
-          k.a(fall, [{ filter: 'grayscale(0) brightness(1)' }, { filter: 'grayscale(1) brightness(.6)' }], 800, { easing: 'ease-out' });
-          if (!r) k.a(fall, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }], 1600, { easing: 'cubic-bezier(.2, 0, .2, 1)' });
-          k.a(black, [{ opacity: 0 }, { opacity: .8 }], 600, { delay: 400, easing: 'ease-in' });
+          // 色が抜けながら寄っていき、暗くなる（文字・ボタンと一緒に、すべて終わるまで待つ）
+          const fade = [
+            k.a(fall, [{ filter: 'grayscale(0) brightness(1)' }, { filter: 'grayscale(1) brightness(.6)' }], 800, { easing: 'ease-out' }),
+            ...(r ? [] : [k.a(fall, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }], 1600, { easing: 'cubic-bezier(.2, 0, .2, 1)' })]),
+            k.a(black, [{ opacity: 0 }, { opacity: .8 }], 600, { delay: 400, easing: 'ease-in' }),
+          ];
           over.hidden = false;
           const [title, sub, retry] = parts();
           await k.done([
+            ...fade,
             k.a(title, [{ letterSpacing: '1em', opacity: 0 }, { letterSpacing: '.3em', opacity: 1 }], 500, { delay: 900, easing: 'ease-out' }),
             ...[sub, retry].map((el, i) => k.a(el, r ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 250, { delay: 1250 + i * 80, easing: 'ease-out' })),
           ]);
