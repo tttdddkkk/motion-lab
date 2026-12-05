@@ -9,7 +9,7 @@ const reducedBox = /** @type {HTMLInputElement} */ ($('reduced'));
 const loopBox = /** @type {HTMLInputElement} */ ($('loop'));
 
 /** @type {[string, string][]} */
-const CATS = [['all', 'すべて'], ['button', 'ボタン'], ['transition', '画面遷移'], ['comment', 'コメント'], ['notice', '通知'], ['expand', '展開'], ['text', 'テキスト'], ['game', 'ゲーム演出']];
+const CATS = [['all', 'すべて'], ['button', 'ボタン'], ['transition', '画面遷移'], ['comment', 'コメント'], ['notice', '通知'], ['expand', '展開'], ['text', 'テキスト'], ['game', 'ゲーム演出'], ['swap', '入れ替え']];
 const SPEEDS = [0.5, 1, 2];
 /** @type {['css' | 'waapi' | 'reduced', string][]} */
 const TABS = [['css', 'CSS'], ['waapi', 'WAAPI'], ['reduced', '動きを減らす場合']];

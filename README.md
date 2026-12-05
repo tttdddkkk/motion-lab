@@ -1,6 +1,6 @@
 # Motion Lab
 
-自分用のモーションライブラリ（ボタンエフェクト・画面遷移・コメント・通知・展開・テキスト・ゲーム演出）。認識合わせのための、動きの実物集です。
+自分用のモーションライブラリ（ボタンエフェクト・画面遷移・コメント・通知・展開・テキスト・ゲーム演出・入れ替え）。認識合わせのための、動きの実物集です。
 
 - ビューア: 素の HTML / CSS / WAAPI。ビルド工程なし
 - カタログとテスト: Storybook（`@storybook/html-vite`）+ `@storybook/addon-vitest`（Node 20.19+ / 22.12+）
@@ -22,8 +22,9 @@
 ## 構成
 
 - `motions/motions.js` … モーション定義の入口（`MOTIONS` 配列）。ビューアと Storybook の両方がここを読む。中身は `motions/categories/` のカテゴリ別ファイルを集めたもの（ADR 0020）
-- `motions/categories/` … カテゴリごとのモーション定義（`button` `transition` `comment` `notice` `expand` `text` `game`）と、そのカテゴリだけが使うヘルパー
+- `motions/categories/` … カテゴリごとのモーション定義（`button` `transition` `comment` `notice` `expand` `text` `game` `swap`）と、そのカテゴリだけが使うヘルパー
 - `motions/runtime.js` / `motions/seek.js` … 複数のカテゴリが使う共通部分（`makeCtx` と `settle`、アニメーションをまとめて止める `cancelAll`、縮小表示の倍率 `scaleOf`、シークバー付きの再生）
+- `motions/kit.js` … 操作できるデモ（ゲーム演出・入れ替え）の共通部分。描き直し、待ちの取り消し、演出中のタップで飛ばす、素材の枠 `asset`、押した瞬間の反応 `press`
 - `motions/motions.css` … 共有トークンとデモ用スタイル
 - `index.html` … スマホ向けビューアの骨組み（HTML だけ）。「差分比較」への切り替え（`#compare`）を含む
 - `motions/viewer.js` / `motions/viewer.css` … ビューアの動作と画面レイアウト。`index.html` から読み込む。スマホ幅ではプレビューを上部に固定し、一覧を折りたためる（ADR 0022）
